@@ -1,0 +1,19 @@
+{
+  "listen": "127.0.0.1:8080",
+  "timezone": "America/Fortaleza",
+  "data_dir": "/var/lib/hub-backup",
+  "host": "vps-01",
+  "docker_bin": "/usr/bin/docker",
+  "max_run_minutes": 180,
+  "secure_cookie": false,
+  "trusted_proxies": [],
+  "max_upload_gb": 100,
+  "session_secret": "COLE_AQUI_A_SAIDA_DE_hub-backup_gen-secret",
+  "secret_key": "COLE_AQUI_OUTRA_SAIDA_DE_hub-backup_gen-secret",
+  "webhook_url": "",
+  "heartbeat_url": "",
+  "admin": {
+    "user": "admin",
+    "password_hash": "COLE_AQUI_A_SAIDA_DE_hub-backup_hash-password"
+  }
+}

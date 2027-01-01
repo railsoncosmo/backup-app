@@ -1,0 +1,84 @@
+{{define "content"}}
+{{with .Data}}
+
+<div data-live="run job dest server">
+<div class="head"><h1>Painel</h1></div>
+{{template "jobs-top" .}}
+
+{{if .Jobs}}
+<section class="now" aria-labelledby="h-now">
+  <h2 id="h-now">Executando agora{{if .Active}} ({{len .Active}}){{end}}</h2>
+  {{if .Active}}
+  <div class="now-grid">
+  {{range .Active}}
+    <article class="card now-card">
+      <header>
+        <div class="now-name"><span class="named"><a href="/runs/{{.ID}}">{{.JobName}}</a>{{template "kind" .Type}}</span>
+          {{if .Detail}}<small class="muted">{{.Detail}}</small>{{end}}</div>
+        {{if .Percent}}<strong class="now-pct">{{if .Estimated}}<span title="Estimado pelo tamanho do último backup">~</span>{{end}}{{.Percent}}%</strong>{{end}}
+      </header>
+      {{if eq .Status "na_fila"}}<p class="muted now-wait">Na fila. Começa quando a execução atual terminar.</p>
+      {{else}}<p class="now-step">{{.Step}}</p>{{template "run-live" .}}{{end}}
+      <footer>
+        <span class="muted">{{if eq .Status "na_fila"}}Esperando há{{else}}Rodando há{{end}} {{template "duration" .Run}}</span>
+        <span class="actions"><a class="btn" href="/runs/{{.ID}}">Ver log</a>{{template "cancel" .}}</span>
+      </footer>
+    </article>
+  {{end}}
+  </div>
+  {{else}}<p class="muted">Nenhum backup rodando neste momento.</p>{{end}}
+</section>
+{{end}}
+</div>
+
+{{if .Jobs}}
+<div class="blocks" data-live="run job dest server">
+<section class="card block">
+  <header class="block-head"><h2>Próximos agendamentos</h2></header>
+  {{with .Next}}
+  <div class="up">
+    <div class="up-when"><strong>{{when .At}}</strong><span class="up-in">{{until .At}}</span></div>
+    <span class="named"><a href="/jobs/{{.Row.Job.ID}}">{{.Row.Job.Name}}</a>{{template "kind" .Row.Job.Type}}</span>
+    <small class="muted">{{cronDesc .Row.Job.CronExpr}}{{if .Row.Typical}}. Costuma levar {{dur .Row.Typical}}{{end}}</small>
+    {{with .Row.Blocked}}<small class="warn-text">{{.}}</small>{{end}}
+  </div>
+  {{if $.Data.Agenda}}
+  <h3 class="agenda-title">Depois</h3>
+  <ol class="agenda">
+  {{range $.Data.Agenda}}
+    <li><span class="agenda-day">{{.Label}}</span>
+      <ul>{{range .Items}}
+        <li><time>{{hour .At}}</time><a href="/jobs/{{.Row.Job.ID}}">{{.Row.Job.Name}}</a>{{if .Row.Blocked}}<small class="warn-text" title="{{.Row.Blocked}}">Vai falhar</small>{{else}}{{template "kind" .Row.Job.Type}}{{end}}</li>{{end}}
+      </ul></li>
+  {{end}}
+  </ol>
+  {{end}}
+  {{else}}<p class="muted block-empty">Nada agendado: todos os jobs estão pausados.</p>{{end}}
+</section>
+
+<section class="card block">
+  <header class="block-head"><h2>Últimas execuções</h2>
+    {{if .Done}}<span class="muted">Em 7 dias: {{.WeekOK}} com sucesso, {{.WeekBad}} com falha</span>{{end}}</header>
+  {{if .Done}}
+  <ul class="rows">
+  {{range .Done}}
+    <li class="done">
+      <div><span class="named"><a href="/runs/{{.ID}}">{{.JobName}}</a>{{template "kind" .Type}}</span>
+        <small class="muted">{{when .StartedAt}}, {{if .File}}{{bytes .BytesTotal}} em {{dur .Duration}}{{else}}parou após {{dur .Duration}}{{end}}{{with .Server}}, em {{.}}{{end}}</small></div>
+      {{template "badge" .Status}}
+      <a class="btn" href="/runs/{{.ID}}/log" data-modal aria-label="Ver logs da execução {{.ID}}, {{.JobName}}">Ver logs</a>
+    </li>
+  {{end}}
+  </ul>
+  <a class="card-foot" href="/runs">Ver todo o histórico</a>
+  {{else}}<p class="muted block-empty">Nenhum backup rodou ainda. O resultado de cada um aparece aqui.</p>{{end}}
+</section>
+</div>
+{{end}}
+
+<dialog class="modal" id="modal" aria-labelledby="cd-title">
+  <button type="button" class="icon-btn modal-close" data-close aria-label="Fechar">{{template "i-close"}}</button>
+  <div id="modal-body"></div>
+</dialog>
+{{end}}
+{{end}}

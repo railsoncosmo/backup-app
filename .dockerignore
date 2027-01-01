@@ -1,0 +1,8 @@
+# Só entra o que está listado: chaves, banco e histórico nunca chegam à imagem.
+*
+!cmd
+!internal
+!go.mod
+!go.sum
+!LICENSE
+**/*_test.go

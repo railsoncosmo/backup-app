@@ -1,0 +1,116 @@
+{{define "copy"}}<button type="button" class="icon-btn" data-copy-text="{{.}}" title="Copiar" aria-label="Copiar {{.}}">{{template "i-copy"}}</button>{{end}}
+
+{{define "content"}}
+{{if .Data}}{{with .Data}}
+<article class="c-detail" id="c-detail" data-usage-url="/containers/{{.Details.Name}}/usage{{with .Server}}?servidor={{.}}{{end}}">
+  <header class="cd-head">
+    <div>
+      <h1 id="cd-title">{{.Details.Name}} {{if .Details.Running}}<span class="badge b-running">Ligado</span>{{else}}<span class="badge b-paused">{{if eq .Details.State "exited"}}Parado{{else}}{{.Details.State}}{{end}}</span>{{end}}
+        {{if eq .Health "healthy"}}<span class="badge b-sucesso">Saudável</span>{{else if eq .Health "unhealthy"}}<span class="badge b-falha">Com problema</span>{{else if eq .Health "starting"}}<span class="badge b-na_fila">Iniciando</span>{{end}}</h1>
+      <p class="muted mono">{{.Details.ImageShort}}</p>
+    </div>
+  </header>
+
+  <dl class="cd-facts">
+    <div><dt>Tamanho, sem os volumes</dt><dd data-usage="total">…</dd></div>
+    <div><dt>Gravado por ele</dt><dd data-usage="written">…</dd></div>
+    <div><dt>Memória em uso</dt><dd {{if .Details.Running}}data-usage="memory">…{{else}}>Parado{{end}}</dd></div>
+    <div><dt>CPU</dt><dd {{if .Details.Running}}data-usage="cpu">…{{else}}>Parado{{end}}</dd></div>
+  </dl>
+
+  <section>
+    <h2>Dados e pastas</h2>
+    {{if .Mounts}}
+    <ul class="cd-mounts">
+      {{range .Mounts}}
+      <li>
+        <p><strong class="mono">{{if .Name}}{{$.Data.Volume .Name}}{{else}}{{.Target}}{{end}}</strong>
+          <span class="badge">{{if eq .Type "volume"}}Volume{{else if eq .Type "bind"}}Pasta do host{{else}}{{.Type}}{{end}}</span>
+          {{if not .RW}}<span class="badge">Só leitura</span>{{end}}
+          {{if .Name}}<span class="cd-size" data-volume="{{.Name}}">…</span>{{end}}</p>
+        <dl class="cd-list">
+          <div><dt>No container</dt><dd class="mono">{{.Target}} {{template "copy" .Target}}</dd></div>
+          {{if .Source}}<div><dt>{{if eq .Type "bind"}}Na máquina{{else}}No Docker{{end}}</dt><dd class="mono">{{.Source}} {{template "copy" .Source}}</dd></div>{{end}}
+        </dl>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}<p class="muted">Sem volumes nem pastas ligadas. O que este container grava some quando ele é recriado.</p>{{end}}
+  </section>
+
+  <section>
+    <h2>Backup</h2>
+    {{if .Jobs}}<p class="tags">{{range .Jobs}}<a class="badge b-sucesso" href="/jobs/{{.ID}}">{{.Name}}</a>{{end}}</p>
+    {{else if .HasData}}<p class="muted">Nenhum job copia este container. Tipo sugerido: {{typeLabel .Details.Kind}}.</p>
+    {{else}}<p class="muted">Não há banco nem volume para copiar.</p>{{end}}
+  </section>
+
+  <div class="cd-cols">
+  <section>
+    <h2>Estado</h2>
+    <dl class="cd-list">
+      <div><dt>Criado</dt><dd>{{dt .Created}}</dd></div>
+      <div><dt>Ligado em</dt><dd>{{dt .StartedAt}}</dd></div>
+      {{if not .Details.Running}}<div><dt>Parou em</dt><dd>{{dt .FinishedAt}}</dd></div>
+      <div><dt>Código de saída</dt><dd>{{.ExitCode}}{{if .OOMKilled}} (faltou memória){{end}}</dd></div>{{end}}
+      {{with .StateError}}<div><dt>Erro</dt><dd>{{.}}</dd></div>{{end}}
+      <div><dt>Reinícios</dt><dd>{{.Restarts}}</dd></div>
+      <div><dt>Reinicia sozinho</dt><dd>{{if or (eq .RestartPolicy "") (eq .RestartPolicy "no")}}Não{{else if eq .RestartPolicy "always"}}Sempre{{else if eq .RestartPolicy "unless-stopped"}}Sim, a menos que seja parado{{else if eq .RestartPolicy "on-failure"}}Só em caso de erro{{else}}{{.RestartPolicy}}{{end}}</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Recursos</h2>
+    <dl class="cd-list">
+      <div><dt>Limite de memória</dt><dd>{{if .MemoryLimit}}{{bytes .MemoryLimit}}{{else}}Sem limite{{end}}</dd></div>
+      <div><dt>Limite de CPU</dt><dd>{{if .CPULimit}}{{.CPULimit}} núcleos{{else}}Sem limite{{end}}</dd></div>
+      {{if .Details.Running}}
+      <div><dt>Processos</dt><dd data-usage="pids">…</dd></div>
+      <div><dt>Rede (entrou / saiu)</dt><dd data-usage="network">…</dd></div>
+      <div><dt>Disco (leu / gravou)</dt><dd data-usage="disk">…</dd></div>
+      {{end}}
+      {{if .Privileged}}<div><dt>Privilegiado</dt><dd class="txt-bad">Sim, com acesso total à máquina</dd></div>{{end}}
+    </dl>
+  </section>
+
+  <section>
+    <h2>Rede</h2>
+    <dl class="cd-list">
+      {{range .Ports}}<div><dt>Porta <span class="mono">{{.Container}}</span></dt><dd class="mono">{{or .Host "não publicada"}}</dd></div>{{end}}
+      {{range .Networks}}<div><dt>{{.Name}}</dt><dd class="mono">{{or .IP "sem IP"}}</dd></div>{{end}}
+      {{if and (not .Ports) (not .Networks)}}<div><dt>Sem rede nem portas</dt><dd></dd></div>{{end}}
+    </dl>
+  </section>
+
+  <section>
+    <h2>Imagem</h2>
+    <dl class="cd-list">
+      <div><dt>Tamanho em disco</dt><dd>{{if .ImageSize}}{{bytes .ImageSize}}{{else}}—{{end}}</dd></div>
+      <div><dt>Criada</dt><dd>{{dt .ImageCreated}}</dd></div>
+      <div><dt>Plataforma</dt><dd>{{.Platform}}{{with .ImageArch}} / {{.}}{{end}}</dd></div>
+    </dl>
+  </section>
+  </div>
+
+  <details class="cd-more">
+    <summary>Detalhes técnicos</summary>
+    <dl class="cd-list cd-wide">
+      <div><dt>ID</dt><dd class="mono">{{.ID}} {{template "copy" .ID}}</dd></div>
+      <div><dt>Imagem completa</dt><dd class="mono">{{.Details.Image}} {{template "copy" .Details.Image}}</dd></div>
+      <div><dt>Comando</dt><dd class="mono">{{.Command}}</dd></div>
+      {{with .WorkingDir}}<div><dt>Pasta de trabalho</dt><dd class="mono">{{.}}</dd></div>{{end}}
+      <div><dt>Usuário</dt><dd class="mono">{{or .User "padrão da imagem"}}</dd></div>
+      <div><dt>Hostname</dt><dd class="mono">{{.Hostname}}</dd></div>
+      {{with .Service}}<div><dt>Serviço no Compose</dt><dd class="mono">{{.}}</dd></div>{{end}}
+      {{with .ComposeDir}}<div><dt>Pasta do projeto</dt><dd class="mono">{{.}} {{template "copy" .}}</dd></div>{{end}}
+      {{with .ComposeFile}}<div><dt>Arquivo do Compose</dt><dd class="mono">{{.}} {{template "copy" .}}</dd></div>{{end}}
+      <div><dt>Armazenamento</dt><dd class="mono">{{.Driver}}</dd></div>
+      {{with .LogPath}}<div><dt>Arquivo de log</dt><dd class="mono">{{.}} {{template "copy" .}}</dd></div>{{end}}
+      {{if .EnvNames}}<div><dt>Variáveis de ambiente</dt><dd class="mono">{{join .EnvNames ", "}}<br><small>Os valores ficam ocultos porque podem conter senhas.</small></dd></div>{{end}}
+    </dl>
+  </details>
+
+  {{if .HasData}}<footer class="cd-foot"><a class="btn {{if not .Jobs}}primary{{end}}" href="/jobs/new?container={{.Details.Name}}{{with .Server}}&amp;servidor={{.}}{{end}}">{{if .Jobs}}Criar outro backup{{else}}Criar backup{{end}}</a></footer>{{end}}
+</article>
+{{end}}{{end}}
+{{end}}

@@ -1,0 +1,44 @@
+{{define "content"}}
+<div class="head">
+  <div>
+    <h1>Minhas conexões</h1>
+    <p class="muted">As contas onde os seus backups são guardados. Cada uma tem a própria configuração.</p>
+  </div>
+  {{if .Data.Rows}}<a class="btn primary" href="/connections/new">Cadastrar conexão</a>{{end}}
+</div>
+
+<div data-live="dest job">
+{{if not .Data.Rows}}
+<div class="card empty">
+  <p><strong>Nenhuma conta conectada</strong></p>
+  <p class="muted">Conecte o Google Drive, o AWS S3 ou o Cloudflare R2 para começar a enviar backups.</p>
+  <a class="btn primary" href="/connections/new">Cadastrar conexão</a>
+</div>
+{{else}}
+{{$many := gt (len .Data.Rows) 1}}
+{{if $many}}<p class="coverage">Os novos jobs usam a conexão <strong>padrão</strong>. Escolha abaixo qual é a sua.</p>{{end}}
+<ul class="card conns">
+  {{range .Data.Rows}}
+  <li>
+    {{if $many}}
+    <form method="post" action="/connections/{{.ID}}/default">
+      <button class="pick" aria-pressed="{{.IsDefault}}" {{if .IsDefault}}disabled{{end}} aria-label="{{if .IsDefault}}{{.Name}} é a conexão padrão{{else}}Tornar {{.Name}} a conexão padrão{{end}}"><span class="pick-mark" aria-hidden="true"></span>{{if .IsDefault}}Padrão{{else}}Tornar padrão{{end}}</button>
+    </form>
+    {{end}}
+    <div class="conn-main">
+      <span class="conn-name"><a href="/connections/{{.ID}}/edit">{{.Name}}</a> <span class="badge dk-{{.Kind}}">{{.KindLabel}}</span></span>
+      <span class="mono small-text muted">{{.Location}}</span>
+      <span class="small-text muted">{{if eq .Jobs 0}}Nenhum job usa{{else if eq .Jobs 1}}Usada por 1 job{{else}}Usada por {{.Jobs}} jobs{{end}}</span>
+    </div>
+    {{template "dest-status" .}}
+    <div class="actions">
+      {{if not .Connected}}<a class="btn primary" href="/connections/{{.ID}}/google">Conectar com Google</a>{{end}}
+      <a class="btn" href="/connections/{{.ID}}/edit?passo=conta">Configurar</a>
+    </div>
+  </li>
+  {{end}}
+</ul>
+{{end}}
+</div>
+
+{{end}}

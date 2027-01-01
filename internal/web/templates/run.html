@@ -1,0 +1,57 @@
+{{define "content"}}
+{{with .Data}}
+<div data-live="run log" data-run="{{.Run.ID}}">
+<div class="head">
+  <div>
+    <h1>{{.Run.JobName}} {{template "badge" .Run.Status}}</h1>
+    <p class="muted">Execução #{{.Run.ID}}, {{.Run.Trigger}}, {{when .Run.StartedAt}}{{with .Run.Server}}, em {{.}}{{end}}. Duração: {{template "duration" .Run}}</p>
+  </div>
+  <div class="actions">
+    {{if .Active}}{{template "cancel" .Active}}{{end}}
+    {{template "download" .Run}}{{template "restore" .Run}}
+    {{if not .JobGone}}
+    {{if and (not .Run.Active) (ne .Run.Status "sucesso")}}<form method="post" action="/jobs/{{.Run.JobID.Int64}}/run"><button class="{{if not .Problem.URL}}primary{{end}}">Tentar de novo</button></form>{{end}}
+    <a class="btn ghost" href="/jobs/{{.Run.JobID.Int64}}">Ver job</a>
+    {{end}}
+  </div>
+</div>
+
+<div class="card run-now">
+  {{template "steps" .Steps}}
+  {{if .Run.Active}}
+  {{if eq .Run.Status "na_fila"}}<p class="muted">Esperando outra execução terminar. Esta começa em seguida.</p>
+  {{else}}{{template "run-live" .Active}}
+  <p class="muted">Você pode sair desta página: a execução continua no servidor.</p>{{end}}
+  {{end}}
+</div>
+
+{{with .Problem}}
+<section class="alert err problem" role="alert">
+  <div>
+    <h2>{{.Title}}</h2>
+    <p>{{.Detail}}</p>
+    <details><summary>Mensagem técnica</summary><pre class="mono">{{$.Data.Run.Error}}</pre></details>
+  </div>
+  {{if .URL}}<a class="btn primary" href="{{.URL}}">{{.Action}}</a>{{end}}
+</section>
+{{end}}
+
+{{with .Run.Warning}}<div class="alert warn" role="alert">{{.}}</div>{{end}}
+
+{{with .Run}}{{if .File}}
+<dl class="facts card">
+  <div><dt>Tamanho dos dados</dt><dd>{{bytes .BytesTotal}}</dd></div>
+  <div><dt>Arquivo compactado</dt><dd>{{bytes .BytesAdded}}</dd></div>
+  {{if .Stored}}<div class="wide"><dt>Onde está</dt><dd class="mono small-text">{{.File}}</dd></div>{{end}}
+</dl>
+{{end}}{{end}}
+</div>
+
+<div class="card" id="log">
+  <h2>Log</h2>
+  <pre class="log" data-live="run log" data-run="{{.Run.ID}}" data-append data-empty="Sem registros. Os logs são guardados por 90 dias.">{{range .Logs}}<span class="l-{{.Level}}">{{clock .At}} [{{.Level}}] {{.Msg}}</span>
+{{end}}</pre>
+</div>
+{{template "modal"}}
+{{end}}
+{{end}}

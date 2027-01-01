@@ -1,0 +1,23 @@
+{{define "content"}}
+<canvas id="login-scene" aria-hidden="true"></canvas>
+<div class="login">
+  <h1>{{template "logo"}} Hub Backup</h1>
+  {{if .Data.Code}}
+  <form method="post" action="/login/code" class="card">
+    <label>Código de verificação <input name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="24" required autofocus></label>
+    <p class="muted">Abra o aplicativo autenticador e digite os 6 números. Sem o celular, use um código de recuperação.</p>
+    <button class="primary">Entrar</button>
+    <p class="login-back"><a href="/login">Voltar</a></p>
+  </form>
+  {{else}}
+  <form method="post" action="/login" class="card">
+    <label>Usuário <input name="user" autocomplete="username" required autofocus></label>
+    <label>Senha <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary">Entrar</button>
+    {{with .Data.First}}<div class="login-first"><p><strong>Primeiro acesso?</strong> Entre com o usuário <code>{{$.Data.User}}</code>. A senha provisória aparece com este comando, no servidor:</p>
+      <span class="copy-line"><code id="first-cmd">{{.}}</code><button type="button" class="chip" data-copy="first-cmd">Copiar</button></span></div>{{end}}
+  </form>
+  {{end}}
+</div>
+<script src="/static/login.js" defer></script>
+{{end}}

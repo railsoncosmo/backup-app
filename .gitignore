@@ -1,0 +1,13 @@
+.env
+
+# Segredos e dados locais (nunca versionar)
+restic.env
+config.dev.json
+config.json
+.data/
+
+# Build
+dist/
+
+# Ferramentas locais do editor
+.claude/

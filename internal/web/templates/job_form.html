@@ -1,0 +1,245 @@
+{{define "content"}}
+{{with .Data}}
+<div class="head">
+  <h1>{{if .IsNew}}Cadastrar novo backup{{else}}Editar: {{.Job.Name}}{{end}}</h1>
+  {{if .IsNew}}<button type="button" class="btn" id="refresh-containers" title="Busca os containers de novo no Docker">Atualizar containers</button>{{end}}
+</div>
+<form method="post" action="{{if .IsNew}}/jobs{{else}}/jobs/{{.Job.ID}}{{end}}" class="form job-form" id="job-form">
+  {{/* Enter num campo usa o primeiro botão: só salva, nunca dispara um backup sem querer. */}}
+  <button class="sr-only" tabindex="-1" aria-hidden="true" data-save>Salvar</button>
+  <div class="job-fields">
+  <section class="card">
+  <h2>O que copiar</h2>
+  {{if .Servers}}
+  <div class="field">
+    <label class="field-label" for="server">Servidor</label>
+    <select name="server" id="server">
+      {{range .Servers}}<option value="{{if ne .Label "Esta máquina"}}{{.Label}}{{end}}" {{if .On}}selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+    {{with index .Errors "server"}}<span class="field-err">{{.}}</span>{{end}}
+  </div>
+  {{else if .Job.Server}}<p class="muted">Servidor: <strong>{{.Job.Server}}</strong></p>{{end}}
+  {{if .IsNew}}
+  <div class="field">
+    <label class="field-label" id="source-label">Container de origem</label>
+    {{/* O select é a fonte da verdade (é ele que vai no formulário); o app.js monta por cima um seletor com busca. */}}
+    <select name="source_container" id="source_container" required {{if not .Containers}}disabled{{end}}>
+      <option value="" disabled {{if not .Selected}}selected{{end}}>Selecione o container de origem</option>
+      <optgroup label="Ligados">
+      {{range .Containers}}{{if .Running}}
+      <option value="{{.Name}}" data-kind="{{.Kind}}" data-image="{{.ImageShort}}" data-volumes="{{join .Volumes ", "}}"
+        data-binds="{{join .Binds ", "}}" data-dbuser="{{.DBUser}}" data-running="{{.Running}}"
+        {{if eq .Name $.Data.Selected}}selected{{end}}>{{.Name}} — {{.ImageShort}}</option>
+      {{end}}{{end}}
+      </optgroup>
+      <optgroup label="Parados">
+      {{range .Containers}}{{if not .Running}}
+      <option value="{{.Name}}" data-kind="{{.Kind}}" data-image="{{.ImageShort}}" data-volumes="{{join .Volumes ", "}}"
+        data-binds="{{join .Binds ", "}}" data-dbuser="{{.DBUser}}" data-running="{{.Running}}"
+        {{if eq .Name $.Data.Selected}}selected{{end}}>{{.Name}} — {{.ImageShort}}</option>
+      {{end}}{{end}}
+      </optgroup>
+    </select>
+    {{with index .Errors "source_container"}}<span class="field-err">{{.}}</span>{{end}}
+    {{with .ContainersErr}}<span class="field-err">Não foi possível listar os containers ({{.}}). Preencha os campos manualmente.</span>
+    {{else}}{{if not .Containers}}<span class="hint">Nenhum container encontrado. Preencha os campos manualmente.</span>{{end}}{{end}}
+    <span class="hint" id="container-hint"></span>
+    <span class="hint" id="containers-status" aria-live="polite"></span>
+  </div>
+  {{end}}
+
+  <fieldset class="lock" data-lock>
+  <label>Nome
+    <input name="name" id="job_name" value="{{.Job.Name}}" required maxlength="80" placeholder="Ex.: Volumes do WordPress" {{if .Selected}}data-auto="1"{{end}}>
+    {{with index .Errors "name"}}<span class="field-err">{{.}}</span>{{end}}
+  </label>
+
+  <label>Tipo
+    <select name="type" id="type">
+      <option value="volume" {{if eq .Job.Type "volume"}}selected{{end}}>Volumes Docker</option>
+      <option value="postgres" {{if eq .Job.Type "postgres"}}selected{{end}}>PostgreSQL (dump)</option>
+      <option value="mysql" {{if eq .Job.Type "mysql"}}selected{{end}}>MySQL / MariaDB (dump)</option>
+      <option value="mongo" {{if eq .Job.Type "mongo"}}selected{{end}}>MongoDB (dump)</option>
+    </select>
+    {{with index .Errors "type"}}<span class="field-err">{{.}}</span>{{end}}
+  </label>
+
+  <fieldset data-for="volume">
+    <legend>Volumes</legend>
+    <label>Volumes Docker <small class="muted">(separados por vírgula — veja com <code>docker volume ls</code>)</small>
+      <input name="volumes" value="{{.Volumes}}" placeholder="wordpress_data, uploads">
+      {{with index .Errors "volumes"}}<span class="field-err">{{.}}</span>{{end}}
+    </label>
+    <label>Parar estes containers durante o backup <small class="muted">(opcional, garante consistência; ficam fora do ar durante a cópia)</small>
+      <input name="stop_containers" value="{{.StopContainers}}" placeholder="wordpress">
+      {{with index .Errors "stop_containers"}}<span class="field-err">{{.}}</span>{{end}}
+    </label>
+    <p class="hint">Para bancos de dados, prefira um job de <strong>dump</strong> em vez de copiar o volume com o banco ligado.</p>
+  </fieldset>
+
+  <fieldset data-for="postgres mysql mongo">
+    <legend>Banco de dados</legend>
+    <label>Container do banco
+      <input name="container" value="{{.Job.Spec.Container}}" placeholder="postgres">
+      {{with index .Errors "container"}}<span class="field-err">{{.}}</span>{{end}}
+    </label>
+    <label data-for="postgres">Usuário <small class="muted">(padrão: postgres)</small>
+      <input name="db_user" value="{{.Job.Spec.DBUser}}" placeholder="postgres">
+      {{with index .Errors "db_user"}}<span class="field-err">{{.}}</span>{{end}}
+    </label>
+    <label>Banco <small class="muted">(vazio = todos os bancos)</small>
+      <input name="db_name" value="{{.Job.Spec.DBName}}" placeholder="app_producao">
+      {{with index .Errors "db_name"}}<span class="field-err">{{.}}</span>{{end}}
+    </label>
+    <p class="hint">A senha não é informada aqui: o dump usa as variáveis do próprio container
+      (<code>POSTGRES_PASSWORD</code>, <code>MYSQL_ROOT_PASSWORD</code>/<code>MARIADB_ROOT_PASSWORD</code>, <code>MONGO_INITDB_ROOT_*</code>).</p>
+  </fieldset>
+
+  </fieldset>
+  </section>
+
+  <section class="card">
+  <fieldset class="lock" data-lock>
+  <h2>Para onde enviar</h2>
+  <div class="field">
+    <label class="field-label" for="destination_id">Conexão</label>
+    {{if .Destinations}}
+    <select name="destination_id" id="destination_id">
+      {{range .Destinations}}
+      <option value="{{.ID}}" data-name="{{.Name}}" data-ready="{{.Connected}}" {{if eq .ID $.Data.Job.DestinationID}}selected{{end}}>{{.Name}}{{if .IsDefault}} (padrão){{end}} — {{.KindLabel}} · {{.Location}}{{if not .Connected}} (falta conectar com o Google){{end}}</option>
+      {{end}}
+    </select>
+    {{with index .Errors "destination_id"}}<span class="field-err">{{.}}</span>{{end}}
+    {{if not .IsNew}}<span class="hint">Trocar a conexão não move os backups antigos: eles continuam na anterior.</span>{{end}}
+    {{else}}
+    <div class="alert err">Nenhuma conta conectada. <a href="/connections/new">Cadastre uma conexão</a> antes de criar o job.</div>
+    {{end}}
+  </div>
+
+  </fieldset>
+  </section>
+
+  <section class="card">
+  <fieldset class="lock" data-lock>
+  <h2>Quando e por quanto tempo</h2>
+  <div class="sched-and-keep">
+    <div class="sched">
+      <span class="field-label">Frequência</span>
+
+      <div class="sched-builder" id="sched" hidden>
+        <div class="seg" role="radiogroup" aria-label="Frequência">
+          <label><input type="radio" name="s_mode" value="daily"> Todo dia</label>
+          <label><input type="radio" name="s_mode" value="weekly"> Dias da semana</label>
+          <label><input type="radio" name="s_mode" value="hours"> A cada X horas</label>
+          <label><input type="radio" name="s_mode" value="monthly"> Uma vez por mês</label>
+          <label><input type="radio" name="s_mode" value="custom"> Avançado</label>
+        </div>
+
+        <div class="sched-row" data-smode="weekly">
+          <span class="muted">Em quais dias?</span>
+          <div class="days">
+            <label><input type="checkbox" name="s_day" value="1"> Seg</label>
+            <label><input type="checkbox" name="s_day" value="2"> Ter</label>
+            <label><input type="checkbox" name="s_day" value="3"> Qua</label>
+            <label><input type="checkbox" name="s_day" value="4"> Qui</label>
+            <label><input type="checkbox" name="s_day" value="5"> Sex</label>
+            <label><input type="checkbox" name="s_day" value="6"> Sáb</label>
+            <label><input type="checkbox" name="s_day" value="0"> Dom</label>
+          </div>
+          <div class="chips">
+            <button type="button" class="chip" data-days="1,2,3,4,5">Dias úteis</button>
+            <button type="button" class="chip" data-days="0,6">Fim de semana</button>
+          </div>
+        </div>
+
+        <div class="sched-row" data-smode="monthly">
+          <span class="muted">Em qual dia do mês?</span>
+          <select id="s_dom" aria-label="Dia do mês"></select>
+        </div>
+
+        <div class="sched-row" data-smode="daily weekly monthly">
+          <span class="muted">Em qual horário?</span>
+          <input type="time" id="s_time" value="02:00" step="300" aria-label="Horário">
+          <div class="chips">
+            <button type="button" class="chip" data-time="02:00">02:00 (madrugada)</button>
+            <button type="button" class="chip" data-time="12:00">12:00</button>
+            <button type="button" class="chip" data-time="22:00">22:00</button>
+          </div>
+        </div>
+
+        <div class="sched-row" data-smode="hours">
+          <span class="muted">De quanto em quanto tempo?</span>
+          <select id="s_every" aria-label="Intervalo em horas">
+            <option value="1">De hora em hora</option>
+            <option value="2">A cada 2 horas</option>
+            <option value="3">A cada 3 horas</option>
+            <option value="4">A cada 4 horas</option>
+            <option value="6">A cada 6 horas</option>
+            <option value="8">A cada 8 horas</option>
+            <option value="12">A cada 12 horas</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="sched-raw" id="cron-raw">Expressão cron
+        <input name="cron_expr" id="cron_expr" value="{{.Job.CronExpr}}" class="mono" placeholder="0 2 * * *" autocomplete="off">
+        <small class="muted">minuto hora dia-do-mês mês dia-da-semana (ex.: <code>30 1 * * 1-5</code> = dias úteis à 01:30)</small>
+      </label>
+      {{with index .Errors "cron_expr"}}<span class="field-err">{{.}}</span>{{end}}
+      <span class="field-err" id="sched-err" hidden></span>
+
+      <div class="sched-summary">
+        <strong id="cron-desc">{{cronDesc .Job.CronExpr}}</strong>
+        <span class="field-err" id="cron-preview" hidden></span>
+      </div>
+    </div>
+
+    <div class="field keep">
+      <label class="field-label" for="keep_days">Guardar cada backup por (dias)</label>
+      <div class="keep-row">
+        <input name="keep_days" id="keep_days" type="number" min="1" max="3650" value="{{.Job.KeepDays}}">
+        <div class="chips">
+          <button type="button" class="chip" data-keep="7">7 dias</button>
+          <button type="button" class="chip" data-keep="30">30 dias</button>
+          <button type="button" class="chip" data-keep="90">90 dias</button>
+        </div>
+      </div>
+      {{with index .Errors "keep_days"}}<span class="field-err">{{.}}</span>{{end}}
+      <span class="hint">Os mais antigos são removidos da conta depois de cada backup.</span>
+    </div>
+  </div>
+
+  <label class="check"><input type="checkbox" name="enabled" {{if .Job.Enabled}}checked{{end}}> Agendamento ativo</label>
+  </fieldset>
+  </section>
+  </div>
+
+  <aside class="card job-summary">
+  <div id="job-summary" hidden>
+    <h2>Resumo</h2>
+    <dl>
+      <div><dt>Copiar</dt><dd id="sum-what"></dd></div>
+      <div><dt>Enviar para</dt><dd id="sum-where"></dd></div>
+      <div><dt>Quando</dt><dd id="sum-when"></dd></div>
+      <div><dt>Guardar por</dt><dd id="sum-keep"></dd></div>
+      <div id="sum-space-row" hidden><dt>Espaço na conta</dt><dd id="sum-space"></dd></div>
+    </dl>
+    <ul class="sum-warn" id="sum-warn" aria-live="polite"></ul>
+  </div>
+
+  <div class="actions">
+    {{if .IsNew}}<button class="primary" name="then" value="run" data-save>Salvar e fazer backup agora</button>
+    <button data-save>Só salvar</button>
+    {{else}}<button class="primary" data-save>Salvar alterações</button>{{end}}
+    <a class="btn ghost" href="/jobs{{if not .IsNew}}/{{.Job.ID}}{{end}}">Cancelar</a>
+  </div>
+  </aside>
+</form>
+
+{{if not .IsNew}}
+<form method="post" action="/jobs/{{.Job.ID}}/delete" class="danger-zone" data-confirm="Excluir {{.Job.Name}}?" data-confirm-yes="Excluir backup" data-confirm-text="Ele deixa de rodar e sai da sua lista. Os backups já enviados continuam na conta.">
+  <button class="danger">Excluir job</button>
+</form>
+{{end}}
+{{end}}
+{{end}}

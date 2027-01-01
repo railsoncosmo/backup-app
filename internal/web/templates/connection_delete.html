@@ -1,0 +1,26 @@
+{{define "content"}}
+{{with .Data}}
+<form method="post" action="/connections/{{.Dest.ID}}/delete" class="confirm" data-modal-content>
+  <h1 id="cd-title">Excluir {{.Dest.Name}}?</h1>
+  {{if .Busy}}
+  <p>Há um backup em andamento nesta conexão. Espere terminar para excluir.</p>
+  <div class="wiz-foot"><a class="btn" href="/connections" data-close>Entendi</a></div>
+  {{else}}
+  <p>O painel esquece as credenciais desta conta. Os backups já enviados continuam em <span class="mono">{{.Dest.Location}}</span>.</p>
+  {{if .Jobs}}
+  <fieldset>
+    <legend>{{if eq (len .Jobs) 1}}O job {{(index .Jobs 0).Name}} usa esta conexão{{else}}{{len .Jobs}} jobs usam esta conexão{{end}}</legend>
+    {{range $i, $o := .Others}}
+    <label><input type="radio" name="jobs" value="{{.ID}}" required {{if eq $i 0}}checked{{end}}><span>Passar para {{.Name}}{{if .IsDefault}} (padrão){{end}}<small>{{.KindLabel}}{{if not .Connected}}, falta conectar com o Google{{end}}</small></span></label>
+    {{end}}
+    <label><input type="radio" name="jobs" value="none" required {{if not .Others}}checked{{end}}><span>Deixar sem conexão<small>Os backups falham até você escolher outra conexão no job.</small></span></label>
+  </fieldset>
+  {{end}}
+  <div class="wiz-foot">
+    <a class="btn" href="/connections" data-close>Cancelar</a>
+    <button class="danger">Excluir conexão</button>
+  </div>
+  {{end}}
+</form>
+{{end}}
+{{end}}

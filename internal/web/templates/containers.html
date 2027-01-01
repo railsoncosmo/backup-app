@@ -1,0 +1,70 @@
+{{define "content"}}
+{{with .Data}}
+<div class="head">
+  <div>
+    <h1>Containers</h1>
+    <p class="muted">O que existe {{with .Server}}em {{.}}{{else}}nesta máquina{{end}}, por projeto, e o que falta proteger.</p>
+  </div>
+  <a class="btn" href="/containers{{with .Server}}?servidor={{.}}{{end}}" data-refresh aria-live="polite" title="Busca os containers de novo no Docker">Atualizar containers</a>
+</div>
+
+{{if .Servers}}<nav class="actions server-tabs" aria-label="Servidor">{{range .Servers}}<a class="btn" href="{{.URL}}" {{if .On}}aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+
+{{if .Total}}
+<div class="form c-tools" id="c-tools" hidden>
+  <input type="search" id="c-search" placeholder="Buscar por nome, imagem, projeto ou volume" aria-label="Buscar containers">
+  <div class="seg" role="radiogroup" aria-label="Mostrar">
+    <label><input type="radio" name="c-filter" value="" checked> Todos <span data-count=""></span></label>
+    <label><input type="radio" name="c-filter" value="nobackup"> Sem backup <span data-count="nobackup"></span></label>
+    <label><input type="radio" name="c-filter" value="db"> Bancos <span data-count="db"></span></label>
+    <label><input type="radio" name="c-filter" value="on"> Ligados <span data-count="on"></span></label>
+  </div>
+</div>
+{{end}}
+
+<div data-live="container job server" id="c-list">
+{{if .Err}}<div class="alert err">Não foi possível listar os containers: {{.Err}}</div>{{end}}
+
+{{if and (not .Total) (not .Err)}}
+<div class="card empty"><p><strong>Nenhum container {{if .Server}}neste servidor{{else}}nesta máquina{{end}}.</strong></p><p class="muted">Quando você criar um container Docker, ele aparece aqui sozinho.</p></div>
+{{else if .Total}}
+<p class="coverage"><strong>{{.Covered}} de {{.WithData}}</strong> containers com dados têm backup configurado.</p>
+{{range .Groups}}
+<details class="card c-group" data-key="{{.Name}}" {{if .Running}}open data-default-open{{end}}>
+  <summary><h2>{{or .Name "Sem projeto"}}</h2><span class="muted">{{.Summary}}</span></summary>
+  <ul>
+  {{range .Rows}}
+    <li class="c-row" data-tags="{{.Tags}}" data-text="{{lower .Name}} {{lower .ImageShort}} {{lower .Project}} {{lower (join .Volumes " ")}}">
+      <span class="dot {{if .Running}}on{{else}}off{{end}}" title="{{if .Running}}Ligado{{else}}Parado{{end}}"></span>
+      <div class="c-name">
+        <strong>{{.Name}}</strong>
+        <span class="mono muted" title="{{.Image}}">{{.ImageShort}}</span>
+        <span class="sr-only">{{if .Running}}Ligado{{else}}Parado{{end}}</span>
+      </div>
+      <div class="c-data">
+        {{if .HasData}}
+        <span class="badge kind-{{.Kind}}">{{typeLabel .Kind}}</span>
+        {{if .Volumes}}<ul class="c-vols">{{$full := .Volumes}}{{range $i, $v := .VolumeNames}}<li class="mono" title="{{index $full $i}}">{{$v}}</li>{{end}}</ul>{{end}}
+        {{else}}<span class="muted">Sem dados para copiar</span>{{end}}
+        {{if .Binds}}<span class="muted c-binds" title="{{join .Binds "\n"}}">{{len .Binds}} {{if eq (len .Binds) 1}}pasta{{else}}pastas{{end}} do host, fora do backup</span>{{end}}
+      </div>
+      <div class="c-jobs">
+        {{range .Jobs}}<a class="badge b-sucesso" href="/jobs/{{.ID}}">{{.Name}}</a>
+        {{else}}{{if .HasData}}<span class="badge b-interrompido">Sem backup</span>{{end}}{{end}}
+      </div>
+      <div class="c-act">{{if .HasData}}<a class="btn {{if not .Jobs}}btn-run{{end}}" href="/jobs/new?container={{.Name}}{{with $.Data.Server}}&amp;servidor={{.}}{{end}}">{{if .Jobs}}Criar outro{{else}}Criar backup{{end}}</a>{{end}}
+        <a class="icon-btn" href="/containers/{{.Name}}{{with $.Data.Server}}?servidor={{.}}{{end}}" data-modal title="Ver detalhes" aria-label="Ver detalhes de {{.Name}}">{{template "i-info"}}</a></div>
+    </li>
+  {{end}}
+  </ul>
+</details>
+{{end}}
+{{end}}
+</div>
+<dialog class="modal" id="modal" aria-labelledby="cd-title">
+  <button type="button" class="icon-btn modal-close" data-close aria-label="Fechar">{{template "i-close"}}</button>
+  <div id="modal-body"></div>
+</dialog>
+<div class="card empty" id="c-none" hidden><p><strong>Nenhum container encontrado.</strong></p><p class="muted">Tente outro termo ou volte para Todos.</p></div>
+{{end}}
+{{end}}

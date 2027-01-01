@@ -1,0 +1,60 @@
+{{define "content"}}
+{{with .Data}}
+<div data-live="server job">
+<div class="head">
+  <h1>{{.Name}} {{if eq .State "online"}}<span class="badge b-sucesso">Conectado</span>{{else if eq .State "waiting"}}<span class="badge b-na_fila">Aguardando conexão</span>{{else if eq .State "offline"}}<span class="badge b-falha">Fora do ar</span>{{else}}<span class="badge b-paused">Sem acesso</span>{{end}}</h1>
+  {{if .Online}}<div class="actions">
+    <a class="btn" href="/containers?servidor={{.Name}}">Ver containers</a>
+    <a class="btn primary" href="/jobs/new?servidor={{.Name}}">Cadastrar novo backup</a>
+  </div>{{end}}
+</div>
+
+{{if .Online}}
+<dl class="facts card">
+  <div><dt>Máquina</dt><dd>{{or .Info.Hostname "—"}}</dd></div>
+  <div><dt>Sistema</dt><dd>{{.Info.OS}} ({{.Info.Arch}})</dd></div>
+  <div><dt>Docker</dt><dd>{{or .Info.Docker "Não respondeu"}}</dd></div>
+  {{if .Info.Isolated}}<div><dt>Parar containers</dt><dd>{{if .Info.CanStop}}Permitido{{else}}Não permitido{{end}}</dd></div>{{end}}
+</dl>
+{{end}}
+
+{{if .Code}}
+<section class="card guide">
+  {{if .Missing}}<div class="alert err">Faltam os programas do agente. Na pasta do projeto do painel, rode <code>make agent</code> e recarregue esta página.</div>{{end}}
+  {{if .Plain}}<div class="alert err">O painel está sem HTTPS, e o agente não aceita se conectar assim: os dados dos backups passariam sem proteção. Abra o painel por um endereço https:// e gere o comando de novo.</div>{{end}}
+  <ol class="g-steps">
+    <li><h3>Entre no servidor</h3>
+      {{if .Tunnel}}<p>Como o painel ainda não tem um domínio, este comando também cria um túnel até ele. Rode-o nesta máquina e deixe a janela aberta: ao fechá-la, o servidor sai do ar no painel.</p>
+      <div class="g-cmd"><pre>{{.Tunnel}}</pre><button type="button" class="chip" data-copy-near>Copiar</button></div>
+      {{else}}<p>Abra o terminal do servidor que você quer adicionar, por SSH. Ele precisa ser Linux e ter o Docker instalado.</p>{{end}}</li>
+    <li><h3>Rode o comando dentro dele</h3>
+      <div class="g-cmd"><pre>{{.Command}}</pre><button type="button" class="chip" data-copy-near>Copiar</button></div>
+      <p class="muted small-text">Vale uma vez só, até as {{hour .CodeExpires}}.</p>
+      <p class="muted small-text">O agente só lê os dados para copiar. Se algum backup de volume precisar parar containers durante a cópia, acrescente <code>--permitir-parada</code> no fim do comando.</p></li>
+    <li><h3>Espere a conexão</h3><p>Esta página muda sozinha para Conectado.</p></li>
+  </ol>
+</section>
+
+{{else if eq .State "offline"}}
+<section class="card guide">
+  <p>{{if .LastSeen.IsZero}}O agente foi cadastrado, mas ainda não se conectou.{{else}}Último contato {{since .LastSeen}}.{{end}} Os backups deste servidor falham até ele voltar.</p>
+  <p>Se o servidor está ligado, entre nele e veja o que o agente diz:</p>
+  <div class="g-cmd"><pre>sudo journalctl -u hub-backup-agent -u hub-backup-executor -n 30</pre><button type="button" class="chip" data-copy-near>Copiar</button></div>
+</section>
+{{else if not .Online}}
+<section class="card"><p>Este servidor não tem acesso ao painel. Gere um comando e rode-o nele para conectar.</p></section>
+{{end}}
+
+{{if .JobList}}
+<section class="card"><h2>Backups deste servidor</h2>
+  <p class="tags">{{range .JobList}}<a class="badge" href="/jobs/{{.ID}}">{{.Name}}</a>{{end}}</p></section>
+{{end}}
+
+<div class="actions server-foot">
+  {{if not .Code}}<form method="post" action="/servers/{{.Name}}/code"><button class="{{if eq .State "none"}}primary{{end}}">{{if eq .State "none"}}Gerar comando{{else}}Reinstalar agente{{end}}</button></form>{{end}}
+  {{if .Enrolled}}<form method="post" action="/servers/{{.Name}}/revoke" data-confirm="Revogar o acesso de {{.Name}}?" data-confirm-yes="Revogar acesso" data-confirm-text="Ele sai do painel na hora, e os backups dele param."><button class="danger">Revogar acesso</button></form>{{end}}
+  {{if not .JobList}}<form method="post" action="/servers/{{.Name}}/delete" data-confirm="Excluir {{.Name}}?" data-confirm-yes="Excluir servidor" data-confirm-text="Ele sai da lista e perde o acesso ao painel. Os backups já enviados continuam na conta."><button class="danger">Excluir servidor</button></form>{{end}}
+</div>
+</div>
+{{end}}
+{{end}}

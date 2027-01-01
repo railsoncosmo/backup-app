@@ -1,0 +1,77 @@
+{{define "content"}}
+<div class="account">
+<header class="acc-head">
+  <span class="avatar" aria-hidden="true">{{slice .User 0 1}}</span>
+  <div><h1>{{.User}}</h1><p class="muted">Administrador</p></div>
+</header>
+{{with .Data}}
+<section class="acc-sec">
+  <h2>Segurança</h2>
+  <ul class="card acc-rows">
+    <li>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15.5" r="4.5"/><path d="M11.3 12.2L20 3.500M16.500 7l3 3"/></svg>
+      <div><strong>Senha</strong><small>{{if .PasswordAt.IsZero}}Usada para entrar no painel{{else}}Alterada {{when .PasswordAt}}{{end}}</small></div>
+      <a class="btn" href="/profile/password" data-modal aria-label="Alterar senha">Alterar</a>
+    </li>
+    <li>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 2.800v5.700c0 4.500-3 7.900-7.500 9.500-4.500-1.600-7.500-5-7.500-9.500V5.800z"/><path d="M8.700 12l2.300 2.300 4.300-4.600"/></svg>
+      <div><strong>Verificação em duas etapas</strong> {{if .TwoFactor.Enabled}}<span class="badge state ok">Ativada</span>{{else}}<span class="badge b-paused">Desativada</span>{{end}}
+        <small>{{if .TwoFactor.Enabled}}Pede um código do aplicativo autenticador ao entrar{{else}}Opcional. Pede também um código do celular ao entrar{{end}}</small></div>
+      {{if .TwoFactor.Enabled}}<a class="btn" href="/profile/2fa/disable" data-modal aria-label="Desativar a verificação em duas etapas">Desativar</a>
+      {{else}}<form method="post" action="/profile/2fa/start"><button class="primary" aria-label="Ativar a verificação em duas etapas">Ativar</button></form>{{end}}
+    </li>
+    {{if .TwoFactor.Enabled}}<li>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.500" width="16" height="17" rx="2.500"/><path d="M8 8.500h8M8 12h8M8 15.500h5"/></svg>
+      <div><strong>Códigos de recuperação</strong> {{if le .TwoFactor.Codes 2}}<span class="badge state warn">{{if .TwoFactor.Codes}}Acabando{{else}}Esgotados{{end}}</span>{{end}}
+        <small>{{.TwoFactor.Codes}} de {{.AllCodes}} disponíveis, para entrar sem o celular</small></div>
+      <a class="btn" href="/profile/2fa/codes" data-modal aria-label="Gerar novos códigos de recuperação">Gerar novos</a>
+    </li>{{end}}
+  </ul>
+</section>
+
+<section class="acc-sec">
+  <h2>Webhooks</h2>
+  <ul class="card acc-rows">
+    <li>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.500 4L3.500 10.700l5.700 2.100M20.500 4l-3 15.500-8.300-6.700M20.500 4L9.200 12.800v6l3-3.500"/></svg>
+      {{with .Telegram}}
+      <div><strong>Telegram</strong>
+        {{if not .ChatID}}<span class="badge b-paused">{{if .Bot}}Incompleto{{else}}Desativado{{end}}</span>
+        {{else if .LastError}}<span class="badge state bad">Erro</span>
+        {{else if or .OnSuccess .OnFailure}}<span class="badge state ok">Ativado</span>{{else}}<span class="badge b-paused">Desativado</span>{{end}}
+        <small>{{if .LastError}}O último aviso não chegou: {{.LastError}}{{else if .ChatID}}{{if and .OnSuccess .OnFailure}}Sucessos e falhas{{else if .OnSuccess}}Só sucessos{{else if .OnFailure}}Só falhas{{else}}Nenhum aviso ligado{{end}}, em {{.ChatName}}{{else}}Mensagem quando um backup termina ou falha{{end}}</small></div>
+      <a class="btn{{if not .ChatID}} primary{{end}}" href="/profile/telegram" aria-label="Configurar o Telegram">Configurar</a>
+      {{end}}
+    </li>
+  </ul>
+</section>
+
+<section class="acc-sec">
+  <header><h2>Sessões</h2>
+    {{if gt (len .Sessions) 1}}<form method="post" action="/profile/sessions/revoke" data-confirm="Encerrar as outras sessões?" data-confirm-text="Só este navegador continua conectado." data-confirm-yes="Encerrar sessões"><button>Encerrar as outras</button></form>{{end}}</header>
+  <ul class="card acc-rows">
+  {{range .Sessions}}
+    <li>
+      {{if .Mobile}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/></svg>{{else}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="5" width="15" height="10.500" rx="2"/><path d="M2.500 19h19"/></svg>{{end}}
+      <div><strong>{{.Device}}</strong> {{if .Current}}<span class="badge state ok">Esta sessão</span>{{end}}
+        <small>{{.IP}}, {{if .Current}}expira {{when .ExpiresAt}}{{else}}último acesso {{when .LastSeen}}{{end}}</small></div>
+      {{if not .Current}}<form method="post" action="/profile/sessions/revoke"><input type="hidden" name="id" value="{{.Hash}}"><button aria-label="Encerrar a sessão de {{.Device}}">Encerrar</button></form>{{end}}
+    </li>
+  {{end}}
+  </ul>
+</section>
+
+<section class="acc-sec">
+  <h2>Este painel</h2>
+  <ul class="card acc-rows">
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></svg><div><strong>Fuso horário</strong><small>Usado nos agendamentos</small></div><span class="acc-value">{{.Timezone}}</span></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><div><strong>Nome desta máquina</strong><small>Pasta dos backups dela na sua conta</small></div><span class="acc-value">{{.Host}}</span></li>
+  </ul>
+</section>
+{{end}}
+</div>
+<dialog class="modal modal-small" id="modal" aria-label="Segurança da conta">
+  <button type="button" class="icon-btn modal-close" data-close aria-label="Fechar">{{template "i-close"}}</button>
+  <div id="modal-body"></div>
+</dialog>
+{{end}}

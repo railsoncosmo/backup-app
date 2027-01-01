@@ -1,0 +1,22 @@
+{{define "content"}}
+{{$title := .Title}}
+{{with .Data}}
+<form method="post" action="/profile/{{if eq .Action "password"}}password{{else}}2fa/{{.Action}}{{end}}" class="confirm form acc-form" data-modal-content data-inline>
+  <h1>{{$title}}</h1>
+  {{if eq .Action "disable"}}<p class="muted">Para entrar, vai bastar a senha. Os códigos de recuperação deixam de valer.</p>
+  {{else if eq .Action "codes"}}<p class="muted">Os códigos atuais deixam de valer.</p>{{end}}
+  {{with .Problem}}<div class="alert err" role="alert">{{.}}</div>{{end}}
+  <input type="text" name="username" value="{{.User}}" autocomplete="username" hidden>
+  <label>Senha atual <input name="password" type="password" autocomplete="current-password" required autofocus></label>
+  {{if eq .Action "password"}}
+  <label>Nova senha <input name="new" type="password" autocomplete="new-password" minlength="{{.Min}}" required aria-describedby="new-hint"><small id="new-hint">Pelo menos {{.Min}} caracteres</small></label>
+  <label>Confirme a nova senha <input name="again" type="password" autocomplete="new-password" minlength="{{.Min}}" required></label>
+  {{end}}
+  {{if .Code}}<label>Código do aplicativo ou de recuperação <input name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="24" required></label>{{end}}
+  <div class="wiz-foot">
+    <a class="btn" href="/profile" data-close>Cancelar</a>
+    {{if eq .Action "password"}}<button class="primary">Alterar senha</button>{{else if eq .Action "disable"}}<button class="danger">Desativar</button>{{else}}<button class="primary">Gerar códigos</button>{{end}}
+  </div>
+</form>
+{{end}}
+{{end}}

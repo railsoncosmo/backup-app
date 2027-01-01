@@ -1,0 +1,149 @@
+#!/bin/sh
+# Instala o agente de backup neste servidor. Gerado pelo painel.
+# Uso: install.sh ENDERECO_DO_PAINEL CODIGO [--permitir-parada | --proibir-parada]
+set -eu
+
+fail() { echo "Erro: $1" >&2; exit 1; }
+
+main() {
+  PANEL="${1:-}"; CODE="${2:-}"
+  [ -n "$PANEL" ] && [ -n "$CODE" ] || fail "copie o comando inteiro do painel."
+  STOP=""  # parar containers durante a cópia: proibido, a não ser que o dono do servidor permita
+  grep -qs -- " -allow-stop" /etc/systemd/system/hub-backup-executor.service && STOP=" -allow-stop"
+  case "${3:-}" in
+    "") ;;
+    --permitir-parada) STOP=" -allow-stop" ;;
+    --proibir-parada) STOP="" ;;
+    *) fail "opção desconhecida: $3" ;;
+  esac
+  [ "$(id -u)" = 0 ] || fail "rode com sudo."
+  [ "$(uname -s)" = Linux ] || fail "este instalador é só para Linux."
+  case "$(uname -m)" in
+    x86_64|amd64) ARCH=amd64; SUM="{{.amd64}}" ;;
+    aarch64|arm64) ARCH=arm64; SUM="{{.arm64}}" ;;
+    *) fail "processador não suportado: $(uname -m)." ;;
+  esac
+  [ -n "$SUM" ] || fail "o painel não tem o agente para $ARCH. No projeto do painel, rode: make agent"
+  [ -d /run/systemd/system ] || fail "este servidor não usa systemd. Veja em docs/servidores.md como rodar o agente à mão."
+  DOCKER="$(command -v docker)" || fail "o Docker não está instalado neste servidor."
+  docker version >/dev/null 2>&1 || fail "o Docker está instalado, mas não responde."
+  getent group docker >/dev/null || fail "o grupo docker não existe neste servidor."
+
+  DIR=/opt/hub-backup-agent; DATA=/var/lib/hub-backup-agent
+  TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+  echo "Baixando o agente..."
+  curl -fsSL "$PANEL/agent/bin/linux-$ARCH" -o "$TMP/hub-backup" || fail "não foi possível baixar o agente."
+  echo "$SUM  $TMP/hub-backup" | sha256sum -c - >/dev/null 2>&1 || fail "o arquivo chegou incompleto. Rode o comando de novo."
+
+  id hub-backup-agent >/dev/null 2>&1 || useradd --system --user-group --home-dir "$DATA" --shell /usr/sbin/nologin hub-backup-agent
+  id hub-backup-executor >/dev/null 2>&1 || useradd --system --no-create-home --gid hub-backup-agent --home-dir /nonexistent --shell /usr/sbin/nologin hub-backup-executor
+  install -d -m 755 "$DIR"
+  install -m 755 "$TMP/hub-backup" "$DIR/hub-backup.novo"
+  "$DIR/hub-backup.novo" executor -h >/dev/null 2>&1 || { rm -f "$DIR/hub-backup.novo"; fail "o painel tem uma versão antiga do agente. No projeto do painel, rode: make agent"; }
+  install -d -m 700 -o hub-backup-agent -g hub-backup-agent "$DATA"
+
+  echo "Cadastrando no painel..."
+  BACKUP_AGENT_CODE="$CODE" "$DIR/hub-backup.novo" agent -enroll-only -panel "$PANEL" -data "$DATA" || { rm -f "$DIR/hub-backup.novo"; fail "o painel não aceitou este servidor."; }
+  mv -f "$DIR/hub-backup.novo" "$DIR/hub-backup"
+  chown hub-backup-agent:hub-backup-agent "$DATA/agent.json"
+
+  # Fala com o Docker, o que equivale a root. Por isso roda sem rede, só aceita as
+  # operações de leitura do programa, e só o agente alcança o socket dele.
+  cat > /etc/systemd/system/hub-backup-executor.service <<UNIT
+[Unit]
+Description=Executor dos backups (acesso ao Docker, sem rede)
+After=docker.service
+
+[Service]
+User=hub-backup-executor
+Group=hub-backup-agent
+SupplementaryGroups=docker
+RuntimeDirectory=hub-backup-executor
+RuntimeDirectoryMode=0750
+# Onde ficam anotados os containers parados, para religá-los depois de uma queda
+StateDirectory=hub-backup-executor
+StateDirectoryMode=0700
+Environment=HOME=/run/hub-backup-executor
+ExecStart=$DIR/hub-backup executor -docker $DOCKER$STOP
+Restart=always
+RestartSec=5
+# Ao parar, espera a cópia em andamento ser cancelada e os containers religados
+KillMode=mixed
+TimeoutStopSec=150
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+  # Fala com o painel. Não tem acesso ao Docker.
+  cat > /etc/systemd/system/hub-backup-agent.service <<UNIT
+[Unit]
+Description=Agente de backup
+Wants=network-online.target hub-backup-executor.service
+After=network-online.target hub-backup-executor.service
+
+[Service]
+User=hub-backup-agent
+Group=hub-backup-agent
+Environment=HOME=$DATA
+ExecStart=$DIR/hub-backup agent -data $DATA
+Restart=always
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=150
+ReadWritePaths=$DATA
+InaccessiblePaths=-/run/docker.sock -/run/containerd
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable hub-backup-executor hub-backup-agent >/dev/null 2>&1
+  systemctl stop hub-backup-agent
+  systemctl restart hub-backup-executor hub-backup-agent
+  [ -z "$STOP" ] || echo "Os backups deste servidor podem parar containers durante a cópia."
+  echo "Pronto. O servidor aparece como Conectado no painel em alguns segundos."
+}
+
+main "$@"

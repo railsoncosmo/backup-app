@@ -1,0 +1,65 @@
+{{define "content"}}
+{{with .Data}}
+<div class="head">
+  <h1>Histórico</h1>
+</div>
+
+<div class="h-tools">
+  <nav class="actions" aria-label="Resultado" data-live="run job">
+    {{range .Tabs}}<a class="btn" href="{{.URL}}" {{if eq .Status $.Data.Status}}aria-current="true"{{end}}>{{.Label}}<span>{{.Count}}</span></a>{{end}}
+  </nav>
+  <form method="get" action="/runs" class="feed-filter">
+    {{with .Status}}<input type="hidden" name="status" value="{{.}}">{{end}}
+    <select name="job" data-autosubmit aria-label="Job">
+      <option value="">Todos os jobs</option>
+      {{range .Jobs}}<option value="{{.ID}}" {{if eq (print .ID) $.Data.Job}}selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    <select name="dias" data-autosubmit aria-label="Período">
+      <option value="">Todo o período</option>
+      <option value="1" {{if eq .Period "1"}}selected{{end}}>Hoje</option>
+      <option value="7" {{if eq .Period "7"}}selected{{end}}>Últimos 7 dias</option>
+      <option value="30" {{if eq .Period "30"}}selected{{end}}>Últimos 30 dias</option>
+      <option value="90" {{if eq .Period "90"}}selected{{end}}>Últimos 90 dias</option>
+    </select>
+    <noscript><button>Filtrar</button></noscript>
+  </form>
+</div>
+
+<div data-live="run job">
+{{range .Days}}
+<section class="card h-day">
+  <h2>{{.Label}}</h2>
+  <ul class="rows">
+  {{range .Runs}}
+    <li class="h-run">
+      <time>{{hour .StartedAt}}</time>
+      <div class="h-name"><a href="/runs/{{.ID}}">{{.JobName}}</a><small class="muted">{{if eq .Trigger "manual"}}Manual{{else}}Agendado{{end}}{{with .Server}} em {{.}}{{end}}, execução #{{.ID}}</small></div>
+      <dl class="h-num"><dt>Duração</dt><dd>{{template "duration" .Run}}</dd></dl>
+      <dl class="h-num"><dt>Tamanho</dt><dd>{{if .File}}{{bytes .BytesTotal}}{{else}}—{{end}}</dd></dl>
+      <dl class="h-num"><dt>Arquivo</dt><dd>{{if .File}}{{bytes .BytesAdded}}{{else}}—{{end}}</dd></dl>
+      {{template "badge" .Status}}
+      <div class="h-log">{{template "download" .Run}}{{template "restore" .Run}}<a class="btn" href="/runs/{{.ID}}#log" aria-label="Logs da execução {{.ID}}, {{.JobName}}">Logs</a></div>
+      {{with .Problem}}<p class="h-why">{{.Title}}</p>{{end}}{{with .Warning}}<p class="h-why warn">{{.}}</p>{{end}}
+    </li>
+  {{end}}
+  </ul>
+</section>
+{{else}}
+<div class="card empty">
+  {{if .Filtered}}<p><strong>Nenhuma execução com estes filtros.</strong></p><p><a href="/runs">Limpar filtros</a></p>
+  {{else}}<p><strong>Nenhum backup rodou ainda.</strong></p><p class="muted">Cada execução fica registrada aqui, com resultado, duração e tamanho.</p>{{end}}
+</div>
+{{end}}
+{{if .Days}}
+<nav class="pager" aria-label="Páginas">
+  <span class="muted">{{.From}} a {{.To}} de {{.Total}} {{if eq .Total 1}}execução{{else}}execuções{{end}}</span>
+  {{if or .Newer .Older}}<span class="actions">
+    {{if .Newer}}<a class="btn" href="{{.Newer}}">Mais recentes</a>{{end}}
+    {{if .Older}}<a class="btn" href="{{.Older}}">Mais antigas</a>{{end}}
+  </span>{{end}}
+</nav>
+{{end}}
+</div>
+{{template "modal"}}
+{{end}}
+{{end}}

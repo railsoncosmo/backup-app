@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<style>
+@media (prefers-color-scheme:dark){.logo-a{fill:#8aa8fa}.logo-band{stroke:#6283e2}.logo-head{fill:#6283e2}}
+</style>
+<path class="logo-a" fill="#3f68e0" d="M9.85 3.77Q12 2.7 14.15 3.77L21.46 7.43Q22.8 8.1 21.46 8.77L14.15 12.43Q12 13.5 9.85 12.43L2.54 8.77Q1.2 8.1 2.54 7.43z"/><path class="logo-band" fill="none" stroke="#7d9bf0" stroke-width="3" stroke-linecap="round" d="M6.26 15.98L10.4 18.05Q12 18.85 13.6 18.05L20.9 14.4"/><path class="logo-head" fill="#7d9bf0" d="M1.78 14.26Q1.3 13.5 2.2 13.43L7.51 12.99Q8.41 12.92 8.01 13.72L5.5 18.73Q5.1 19.54 4.62 18.78z"/>
+</svg>

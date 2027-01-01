@@ -1,0 +1,22 @@
+{{define "content"}}
+{{with .Data}}
+<section class="restore" data-modal-content>
+  <h1 id="cd-title">Restaurar {{.Run.JobName}}</h1>
+  <p class="muted">Backup de {{when .Run.StartedAt}}, execução #{{.Run.ID}}.</p>
+  <div class="note"><strong>Isto substitui os dados atuais</strong><p>Teste antes em um {{if .Volume}}volume{{else}}container{{end}} separado.</p></div>
+  <ol class="g-steps">
+    <li><h3>Baixe o arquivo</h3>
+      <p class="mono small-text">{{.File}}</p>
+      <p>{{template "download" .Run}}</p></li>
+    <li><h3>Abra o terminal na pasta do arquivo</h3>
+      <p>Use a máquina onde {{if .Volume}}o volume está{{else}}o container roda{{end}}: <strong>{{.Where}}</strong>. Se baixou em outra, copie o arquivo para lá{{if .Send}}, trocando o usuário e o endereço:{{else}}.{{end}}</p>
+      {{with .Send}}<div class="g-cmd"><pre>{{.}}</pre><button type="button" class="chip" data-copy-near>Copiar</button></div>{{end}}</li>
+    <li><h3>Restaure</h3>
+      {{if .Unknown}}<p>O cadastro deste backup mudou ou foi excluído. Troque {{if .Volume}}VOLUME pelo nome do volume{{else}}CONTAINER pelo nome do container{{end}}.</p>{{end}}
+      {{if .Volume}}<p>Pare antes o container que usa o volume e ligue-o de novo no fim.</p>{{end}}
+      {{range .Cmds}}{{with .Label}}<p class="g-label">{{.}}</p>{{end}}<div class="g-cmd"><pre>{{.Code}}</pre><button type="button" class="chip" data-copy-near>Copiar</button></div>{{end}}
+      {{range .Notes}}<p class="muted small-text">{{.}}</p>{{end}}</li>
+  </ol>
+</section>
+{{end}}
+{{end}}

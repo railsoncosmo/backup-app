@@ -1,0 +1,48 @@
+{{define "content"}}
+{{with .Data}}
+<div data-live="run job dest server">
+<div class="head">
+  <h1>Seus backups</h1>
+  {{if .Total}}<a class="btn primary" href="/jobs/new">Cadastrar novo backup</a>{{end}}
+</div>
+{{template "jobs-top" .}}
+{{if .Total}}
+<nav class="actions filters" aria-label="Filtrar os backups">
+  {{range .Filters}}<a class="btn" href="{{.URL}}" {{if eq .Status $.Data.Filter}}aria-current="true"{{end}}>{{.Label}}<span>{{.Count}}</span></a>{{end}}
+</nav>
+{{end}}
+
+{{if and .Total (not .Jobs)}}
+<div class="card empty">
+  {{if eq .Filter "problema"}}<p><strong>Nenhum backup com problema.</strong></p><p><a href="/jobs">Ver todos</a></p>
+  {{else}}<p><strong>Nenhum backup de {{if eq .Filter "volume"}}volume{{else}}banco de dados{{end}} configurado.</strong></p>
+  <p class="actions center"><a class="btn" href="/jobs">Ver todos</a></p>{{end}}
+</div>
+{{end}}
+
+{{if .Jobs}}
+<section class="card block">
+  <ul class="rows rows-top">
+  {{range $j := .Jobs}}
+    <li class="bk tone-{{.Tone}}">
+      <div class="bk-name"><span class="named"><a href="/jobs/{{.Job.ID}}">{{.Job.Name}}</a>{{template "kind" .Job.Type}}
+        {{with .Alert}}<span class="badge state"{{if not $j.Missed.IsZero}} title="Estava agendado para {{when $j.Missed}}"{{end}}>{{.}}</span>{{end}}</span>
+        <small class="muted">{{if eq .Job.Type "volume"}}{{.Source}}{{else}}{{typeLabel .Job.Type}}, {{.Source}}, {{with .Job.Spec.DBName}}banco {{.}}{{else}}todos os bancos{{end}}{{end}}</small></div>
+      <dl>
+        <div><dt>Frequência</dt><dd title="cron: {{.Job.CronExpr}}">{{cronDesc .Job.CronExpr}}<small class="muted">{{if .Job.Enabled}}Próximo: {{when .Next}}{{else}}Pausado{{end}}</small></dd></div>
+        <div><dt>Conexão</dt><dd>{{if .DestName}}<a href="/connections/{{.Job.DestinationID}}/edit">{{.DestName}}</a><small class="muted">{{.DestKind}}</small>{{else}}Nenhuma{{end}}</dd></div>
+        <div><dt>Guarda por</dt><dd>{{.Job.KeepDays}} {{if eq .Job.KeepDays 1}}dia{{else}}dias{{end}}</dd></div>
+      </dl>
+      <div class="bk-actions">
+        <a class="btn" href="/jobs/{{.Job.ID}}/edit" aria-label="Editar {{.Job.Name}}">Editar</a>
+        <form method="post" action="/jobs/{{.Job.ID}}/run"><button class="btn-run" {{if .Running}}disabled{{end}} aria-label="Fazer backup de {{.Job.Name}}">Fazer backup</button></form>
+      </div>
+      {{with .Note}}<p class="bk-extra">{{.Title}}. {{.Detail}}{{if .URL}} <a href="{{.URL}}">{{.Action}}</a>{{end}}</p>{{end}}
+    </li>
+  {{end}}
+  </ul>
+</section>
+{{end}}
+</div>
+{{end}}
+{{end}}

@@ -1,0 +1,51 @@
+{{define "content"}}
+{{with .Data}}
+<div class="head" data-live="run job dest">
+  <div>
+    <h1>{{.Job.Name}}</h1>
+    <p class="muted">{{typeLabel .Job.Type}} →
+      {{with .Dest}}<a href="/connections/{{.ID}}/edit">{{.Name}}</a> <span class="badge dk-{{.Kind}}">{{.KindLabel}}</span>{{else}}<span class="field-err inline">sem conexão (edite o job)</span>{{end}} · <span title="cron: {{.Job.CronExpr}}">{{cronDesc .Job.CronExpr}}</span> · guarda {{.Job.KeepDays}} dias ·
+      {{if .Job.Enabled}}próximo {{when .Next}}{{else}}<span class="badge b-paused">Pausado</span>{{end}}</p>
+  </div>
+  <div class="actions">
+    <form method="post" action="/jobs/{{.Job.ID}}/run"><button class="primary" {{if .Running}}disabled{{end}}>Fazer backup agora</button></form>
+    <a class="btn" href="/jobs/{{.Job.ID}}/edit">Editar</a>
+    <form method="post" action="/jobs/{{.Job.ID}}/toggle"><button class="ghost">{{if .Job.Enabled}}Pausar{{else}}Ativar{{end}}</button></form>
+  </div>
+</div>
+
+<div class="card">
+  <p class="muted">
+    {{if eq .Job.Type "volume"}}Volumes: <code>{{join .Job.Spec.Volumes ", "}}</code>{{if .Job.Spec.StopContainers}} · para durante o backup: <code>{{join .Job.Spec.StopContainers ", "}}</code>{{end}}
+    {{else}}Container <code>{{.Job.Spec.Container}}</code> · banco <code>{{if .Job.Spec.DBName}}{{.Job.Spec.DBName}}{{else}}todos{{end}}</code>{{end}}
+    {{with .Job.Server}}· servidor <a href="/servers/{{.}}">{{.}}</a>{{end}}
+  </p>
+</div>
+
+<div class="card">
+  <div class="head small">
+    <h2>Backups guardados</h2>
+    {{if not .Listed}}<a class="btn" href="?arquivos=1">Listar backups</a>{{end}}
+  </div>
+  {{with .Folder}}<p class="mono small-text muted">{{.}}</p>{{end}}
+  {{if .BackupsErr}}<div class="alert err mono">{{.BackupsErr}}</div>
+  {{else if .Backups}}
+  <table>
+    <thead><tr><th>Data</th><th>Arquivo</th><th class="num">Tamanho</th></tr></thead>
+    <tbody>
+    {{range .Backups}}<tr><td class="nowrap">{{dt .At}}</td><td class="mono">{{.Name}}</td><td class="num">{{bytes .Size}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else if .Listed}}<p class="muted">Nenhum backup nesta pasta.</p>{{end}}
+</div>
+
+<p class="hint">Para recuperar estes dados, clique em Como restaurar no <a href="/runs?job={{.Job.ID}}&amp;status=sucesso">Histórico deste job</a>.</p>
+
+<div class="card table-wrap" data-live="run job">
+  <h2>Últimas execuções</h2>
+  {{template "runs-table" .Runs}}
+  {{if .Runs}}<p class="panel-foot"><a href="/runs?job={{.Job.ID}}">Ver todas as execuções deste job</a></p>{{end}}
+</div>
+{{end}}
+{{end}}

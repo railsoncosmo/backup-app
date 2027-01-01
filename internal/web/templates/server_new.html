@@ -1,0 +1,11 @@
+{{define "content"}}
+<div class="head"><h1>Adicionar servidor</h1></div>
+<form method="post" action="/servers" class="form card server-new">
+  <label>Nome do servidor
+    <input name="name" value="{{.Data.Name}}" required maxlength="40" autofocus placeholder="vps-loja">
+    {{with .Data.Error}}<span class="field-err">{{.}}</span>{{end}}
+    <span class="hint">Ele dá nome à pasta dos backups e não pode ser trocado depois.</span>
+  </label>
+  <div class="wiz-foot"><a class="btn" href="/servers">Voltar</a><button class="primary">Continuar</button></div>
+</form>
+{{end}}

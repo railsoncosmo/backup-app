@@ -1,0 +1,13 @@
+{{define "content"}}
+{{with .Data}}
+<section class="run-log" data-modal-content>
+  <h1 id="cd-title">{{.Run.JobName}} {{template "badge" .Run.Status}}</h1>
+  <p class="muted">Execução #{{.Run.ID}}, {{.Run.Trigger}}, {{when .Run.StartedAt}}. Duração: {{template "duration" .Run}}</p>
+  {{with .Problem}}<div class="alert err"><strong>{{.Title}}.</strong> {{.Detail}}{{if .URL}} <a href="{{.URL}}">{{.Action}}</a>{{end}}</div>{{end}}
+  {{with .Run.Warning}}<div class="alert warn">{{.}}</div>{{end}}
+  <pre class="log" tabindex="0" aria-label="Log da execução" data-empty="Sem registros. Os logs são guardados por 90 dias.">{{range .Logs}}<span class="l-{{.Level}}">{{clock .At}} [{{.Level}}] {{.Msg}}</span>
+{{end}}</pre>
+  <div class="wiz-foot"><a class="btn" href="/runs/{{.Run.ID}}">Abrir a execução</a></div>
+</section>
+{{end}}
+{{end}}

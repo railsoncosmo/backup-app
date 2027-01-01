@@ -1,0 +1,36 @@
+{{define "server-status"}}{{if eq .State "online"}}<span class="badge b-sucesso">Conectado</span>{{else if eq .State "waiting"}}<span class="badge b-na_fila">Aguardando</span>{{else if eq .State "offline"}}<span class="badge b-falha">Fora do ar</span>{{else}}<span class="badge b-paused">Sem acesso</span>{{end}}{{end}}
+
+{{define "content"}}
+{{with .Data}}
+<div class="head">
+  <h1>Servidores conectados</h1>
+  <a class="btn primary" href="/servers/new">Adicionar servidor</a>
+</div>
+<ul class="card conns" data-live="server job">
+  <li>
+    <div class="conn-main">
+      <span class="conn-name">Esta máquina</span>
+      <span class="small-text muted">{{.Host}}, onde o painel está instalado</span>
+      <span class="small-text muted">{{template "job-count" .LocalJobs}}</span>
+    </div>
+    <div class="actions"><a class="btn" href="/containers">Containers</a></div>
+  </li>
+  {{range .Rows}}
+  <li>
+    <div class="conn-main">
+      <span class="conn-name"><a href="/servers/{{.Name}}">{{.Name}}</a></span>
+      {{if .Info.Hostname}}<span class="small-text muted">{{.Info.Hostname}}{{with .Info.Docker}}, Docker {{.}}{{end}}</span>{{end}}
+      <span class="small-text muted">{{template "job-count" .Jobs}}</span>
+    </div>
+    {{template "server-status" .}}
+    <div class="actions">
+      {{if .Online}}<a class="btn" href="/containers?servidor={{.Name}}">Containers</a>{{end}}
+      <a class="btn" href="/servers/{{.Name}}">{{if eq .State "waiting"}}Ver comando{{else}}Configurar{{end}}</a>
+    </div>
+  </li>
+  {{end}}
+</ul>
+{{end}}
+{{end}}
+
+{{define "job-count"}}{{if eq . 0}}Nenhum backup configurado{{else if eq . 1}}1 backup configurado{{else}}{{.}} backups configurados{{end}}{{end}}

@@ -1,0 +1,258 @@
+{{define "external"}}<a class="btn btn-run" href="{{index . 0}}" target="_blank" rel="noopener">{{index . 1}} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5H19.5V10.5M19 5l-8.5 8.5M10 5.5H6.5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V14"/></svg><span class="sr-only"> (abre em outra aba)</span></a>{{end}}
+
+{{define "content"}}
+{{with .Data}}
+{{$f := .}}{{$start := .Start}}
+<div class="head">
+  <div>
+    <h1>{{if .IsNew}}Cadastrar conexão{{else}}{{.Dest.Name}}{{end}}</h1>
+    <p class="muted">{{if not .IsNew}}<span class="badge dk-{{.Dest.Kind}}">{{.Dest.KindLabel}}</span> {{end}}<span id="wiz-count" aria-live="polite"></span></p>
+  </div>
+  <div class="head-end">
+    <label class="toggle" title="{{if .DefaultLocked}}{{if .IsNew}}A primeira conexão é sempre a padrão{{else}}Para trocar, ative a padrão em outra conexão{{end}}{{else}}Os novos jobs já vêm com ela escolhida{{end}}">
+      <span>Conexão padrão dos novos jobs</span>
+      <input type="checkbox" role="switch" name="is_default" form="dest-form" {{if not .IsNew}}data-default-url="/connections/{{.Dest.ID}}/default"{{end}} {{if or .Dest.IsDefault .DefaultLocked}}checked{{end}} {{if .DefaultLocked}}disabled{{end}}>
+    </label>
+  <a class="btn" href="/connections">{{if .IsNew}}Cancelar{{else}}Voltar às conexões{{end}}</a>
+  </div>
+</div>
+
+<div class="wizard" id="wizard" data-new="{{.IsNew}}" data-start="{{$start}}" {{if .Errors}}data-errors{{end}}>
+<nav aria-label="Passos">
+  <ol class="rail">
+    {{range .Steps}}
+    <li {{if .Kind}}data-dkind="{{.Kind}}"{{end}} data-rail="{{.Key}}" {{if .Done}}data-done{{end}} class="{{if eq .Key $start}}is-current{{else if .Done}}is-done{{end}}">
+      <a href="#passo-{{.Key}}" {{if eq .Key $start}}aria-current="step"{{end}}>
+        <span class="rail-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span>
+        <span class="rail-label">{{.Label}}</span>
+      </a>
+    </li>
+    {{end}}
+  </ol>
+</nav>
+
+<div class="card stage">
+<form method="post" action="{{if .IsNew}}/connections{{else}}/connections/{{.Dest.ID}}{{end}}" class="form wiz-form" id="dest-form" autocomplete="off">
+  {{if not .IsNew}}<input type="hidden" id="dest-kind-fixed" value="{{.Dest.Kind}}">{{end}}
+  {{$keep := ""}}{{if .HasSecrets}}{{$keep = "•••••••• salvo, deixe vazio para manter"}}{{end}}
+
+  <section class="wiz-panel {{if eq $start "conta"}}is-active{{end}}" id="passo-conta" data-step="conta" data-fields>
+    <h2 tabindex="-1">{{if .IsNew}}Onde você quer guardar os backups?{{else}}Conta{{end}}</h2>
+    {{if .IsNew}}
+    <div class="kinds" role="radiogroup" aria-label="Tipo de conta">
+      <label><input type="radio" name="kind" value="gdrive" {{if eq .Dest.Kind "gdrive"}}checked{{end}}><strong>Google Drive</strong><small>Usa o espaço da sua conta Google.</small></label>
+      <label><input type="radio" name="kind" value="s3" {{if eq .Dest.Kind "s3"}}checked{{end}}><strong>AWS S3</strong><small>Um bucket na sua conta da Amazon.</small></label>
+      <label><input type="radio" name="kind" value="r2" {{if eq .Dest.Kind "r2"}}checked{{end}}><strong>Cloudflare R2</strong><small>Um bucket na sua conta da Cloudflare.</small></label>
+    </div>
+    {{with index .Errors "kind"}}<span class="field-err">{{.}}</span>{{end}}
+    {{end}}
+    <label>Nome da conexão
+      <input name="name" value="{{.Dest.Name}}" required maxlength="80" placeholder="Ex.: Drive da empresa">
+      {{with index .Errors "name"}}<span class="field-err">{{.}}</span>{{end}}
+    </label>
+  </section>
+
+  {{if or .IsNew (eq .Dest.Kind "gdrive")}}
+  <section class="wiz-panel {{if eq $start "api"}}is-active{{end}}" id="passo-api" data-step="api" data-dkind="gdrive">
+    <h2 tabindex="-1">Ative a Google Drive API</h2>
+    <p>É ela que permite ao painel enviar arquivos para o seu Drive.</p>
+    <ol class="tasks">
+      <li>Abra a página da API e entre com a sua conta Google.</li>
+      <li>No topo, escolha um projeto ou crie um novo.</li>
+      <li>Clique em <strong>Ativar</strong>. Se aparecer <strong>Gerenciar</strong>, ela já está ativa.</li>
+    </ol>
+    {{template "external" (list "https://console.cloud.google.com/apis/library/drive.googleapis.com" "Abrir a Google Drive API")}}
+  </section>
+
+  <section class="wiz-panel {{if eq $start "app"}}is-active{{end}}" id="passo-app" data-step="app" data-dkind="gdrive">
+    <h2 tabindex="-1">Dê um nome ao app</h2>
+    <p>O Google mostra esse nome quando você autoriza o acesso.</p>
+    <ol class="tasks">
+      <li>Abra <strong>Branding</strong>, no mesmo projeto do passo anterior.</li>
+      <li>Preencha <strong>Nome do app</strong>, <strong>E-mail para suporte</strong> e <strong>Dados de contato do desenvolvedor</strong>.</li>
+      <li>Deixe o logotipo vazio e clique em <strong>Salvar</strong>.</li>
+    </ol>
+    {{template "external" (list "https://console.cloud.google.com/auth/branding" "Abrir Branding")}}
+  </section>
+
+  <section class="wiz-panel {{if eq $start "publico"}}is-active{{end}}" id="passo-publico" data-step="publico" data-dkind="gdrive">
+    <h2 tabindex="-1">Libere o acesso da sua conta</h2>
+    <ol class="tasks">
+      <li>Abra <strong>Público-alvo</strong> e confira se o tipo de usuário é <strong>Externo</strong>.</li>
+      <li>Clique em <strong>Publicar app</strong> e confirme.</li>
+    </ol>
+    {{template "external" (list "https://console.cloud.google.com/auth/audience" "Abrir Público-alvo")}}
+    <div class="note"><strong>O botão Publicar app está bloqueado?</strong>
+      <p>Em <strong>Usuários de teste</strong>, adicione o e-mail da conta que vai guardar os backups. Funciona igual, mas o Google exige reconectar a cada 7 dias.</p></div>
+  </section>
+
+  <section class="wiz-panel {{if eq $start "cliente"}}is-active{{end}}" id="passo-cliente" data-step="cliente" data-dkind="gdrive" data-fields>
+    <h2 tabindex="-1">Crie o cliente e cole as credenciais</h2>
+    <ol class="tasks">
+      <li>Abra <strong>Clientes</strong>, clique em <strong>Criar cliente</strong> e escolha <strong>Aplicativo da Web</strong>.</li>
+      <li>Em <strong>URIs de redirecionamento autorizados</strong>, adicione este endereço:
+        <span class="copy-line"><code id="redirect-uri">{{.RedirectURI}}</code><button type="button" class="chip" data-copy="redirect-uri">Copiar</button></span>
+        {{if .GoogleRefuses}}<div class="alert err" role="alert">O Google não aceita este endereço, porque ele não é HTTPS. Abra o painel pelo seu domínio com https:// e volte a este passo.</div>{{end}}</li>
+      <li>Clique em <strong>Criar</strong> e cole aqui os dois códigos que o Google mostrar.</li>
+    </ol>
+    {{template "external" (list "https://console.cloud.google.com/auth/clients" "Abrir Clientes")}}
+    <div class="grid2 wiz-fields">
+      <label>Client ID
+        <input name="gd_client_id" placeholder="{{or $keep "123456-abc.apps.googleusercontent.com"}}" autocomplete="off" {{if .IsNew}}data-need{{end}}>
+      </label>
+      <label>Client Secret
+        <input name="gd_client_secret" type="password" placeholder="{{$keep}}" autocomplete="new-password" {{if .IsNew}}data-need{{end}}>
+      </label>
+    </div>
+    {{with index .Errors "client"}}<span class="field-err">{{.}}</span>{{end}}
+    <p class="hint">Se o Google recusar o endereço com IP, abra o painel por <code>http://localhost:PORTA</code> e volte a este passo: o endereço acima muda junto.</p>
+  </section>
+  {{end}}
+
+  {{if or .IsNew (eq .Dest.Kind "s3")}}
+  <section class="wiz-panel {{if eq $start "s3-bucket"}}is-active{{end}}" id="passo-s3-bucket" data-step="s3-bucket" data-dkind="s3" data-fields>
+    <h2 tabindex="-1">Informe o bucket</h2>
+    <ol class="tasks">
+      <li>Abra o S3 e crie um bucket privado, ou escolha um que já exista.</li>
+      <li>Copie o nome e a região dele para os campos abaixo.</li>
+    </ol>
+    {{template "external" (list "https://console.aws.amazon.com/s3/buckets" "Abrir o S3")}}
+    <div class="grid2 wiz-fields">
+      <label>Bucket
+        <input name="s3_bucket" value="{{.Dest.Settings.Bucket}}" placeholder="minha-empresa-backups" data-need>
+        {{if eq .Dest.Kind "s3"}}{{with index .Errors "bucket"}}<span class="field-err">{{.}}</span>{{end}}{{end}}
+      </label>
+      <label>Região
+        <input name="s3_region" value="{{.Dest.Settings.Region}}" placeholder="sa-east-1" data-need>
+        {{with index .Errors "region"}}<span class="field-err">{{.}}</span>{{end}}
+        <small class="muted">sa-east-1 é São Paulo.</small>
+      </label>
+    </div>
+    <div class="note"><strong>Não mova os backups para o Glacier</strong><p>O painel não conseguiria baixá-los. Quem apaga os antigos é ele, no prazo de cada backup.</p></div>
+  </section>
+
+  <section class="wiz-panel {{if eq $start "s3-chaves"}}is-active{{end}}" id="passo-s3-chaves" data-step="s3-chaves" data-dkind="s3" data-fields>
+    <h2 tabindex="-1">Crie as chaves de acesso</h2>
+    <ol class="tasks">
+      <li>No IAM, crie um usuário só para o backup.</li>
+      <li>Dê a ele acesso apenas a este bucket. Há um modelo de permissão em <code>deploy/iam-policy.json</code>.</li>
+      <li>Em <strong>Credenciais de segurança</strong>, crie uma chave de acesso e cole aqui.</li>
+    </ol>
+    {{template "external" (list "https://console.aws.amazon.com/iam/home#/users" "Abrir o IAM")}}
+    <div class="grid2 wiz-fields">
+      <label>Access Key ID
+        <input name="s3_access_key_id" placeholder="{{or $keep "AKIA…"}}" autocomplete="off" {{if .IsNew}}data-need{{end}}>
+      </label>
+      <label>Secret Access Key
+        <input name="s3_secret_access_key" type="password" placeholder="{{$keep}}" autocomplete="new-password" {{if .IsNew}}data-need{{end}}>
+      </label>
+    </div>
+    {{if eq .Dest.Kind "s3"}}{{with index .Errors "keys"}}<span class="field-err">{{.}}</span>{{end}}{{end}}
+  </section>
+  {{end}}
+
+  {{if or .IsNew (eq .Dest.Kind "r2")}}
+  <section class="wiz-panel {{if eq $start "r2-bucket"}}is-active{{end}}" id="passo-r2-bucket" data-step="r2-bucket" data-dkind="r2" data-fields>
+    <h2 tabindex="-1">Informe o bucket</h2>
+    <ol class="tasks">
+      <li>Abra o R2 no painel da Cloudflare e crie um bucket, ou escolha um que já exista.</li>
+      <li>Copie o <strong>Account ID</strong>, que aparece na página inicial do R2.</li>
+    </ol>
+    {{template "external" (list "https://dash.cloudflare.com/?to=/:account/r2" "Abrir o R2")}}
+    <div class="grid2 wiz-fields">
+      <label>Account ID
+        <input name="r2_account_id" value="{{.Dest.Settings.AccountID}}" placeholder="32 caracteres" class="mono" data-need>
+        {{with index .Errors "account_id"}}<span class="field-err">{{.}}</span>{{end}}
+      </label>
+      <label>Bucket
+        <input name="r2_bucket" value="{{.Dest.Settings.Bucket}}" placeholder="backups" data-need>
+        {{if eq .Dest.Kind "r2"}}{{with index .Errors "bucket"}}<span class="field-err">{{.}}</span>{{end}}{{end}}
+      </label>
+    </div>
+  </section>
+
+  <section class="wiz-panel {{if eq $start "r2-chaves"}}is-active{{end}}" id="passo-r2-chaves" data-step="r2-chaves" data-dkind="r2" data-fields>
+    <h2 tabindex="-1">Crie o token de acesso</h2>
+    <ol class="tasks">
+      <li>No R2, abra <strong>Gerenciar tokens de API</strong> e crie um token.</li>
+      <li>Escolha <strong>Leitura e gravação de objetos</strong>, restrito a este bucket.</li>
+      <li>Cole aqui as duas chaves que a Cloudflare mostrar.</li>
+    </ol>
+    {{template "external" (list "https://dash.cloudflare.com/?to=/:account/r2/api-tokens" "Abrir os tokens do R2")}}
+    <div class="grid2 wiz-fields">
+      <label>Access Key ID
+        <input name="r2_access_key_id" placeholder="{{$keep}}" autocomplete="off" {{if .IsNew}}data-need{{end}}>
+      </label>
+      <label>Secret Access Key
+        <input name="r2_secret_access_key" type="password" placeholder="{{$keep}}" autocomplete="new-password" {{if .IsNew}}data-need{{end}}>
+      </label>
+    </div>
+    {{if eq .Dest.Kind "r2"}}{{with index .Errors "keys"}}<span class="field-err">{{.}}</span>{{end}}{{end}}
+  </section>
+  {{end}}
+
+  <section class="wiz-panel {{if eq $start "guarda"}}is-active{{end}}" id="passo-guarda" data-step="guarda" data-fields>
+    <h2 tabindex="-1">Pasta dos backups</h2>
+    <label>Pasta
+      <input name="path" value="{{.Dest.Settings.Path}}" class="mono" placeholder="backups" data-need>
+      {{with index .Errors "path"}}<span class="field-err">{{.}}</span>{{end}}
+      <small class="muted">O painel cria a pasta e, dentro dela, uma para cada máquina e backup.</small>
+    </label>
+    <div class="note"><strong>Os backups são arquivos comuns, sem senha</strong>
+      <p>Quem entrar nesta conta consegue abri-los. Ative a verificação em duas etapas e não compartilhe a pasta.</p></div>
+  </section>
+
+  <p class="wiz-dirty" id="wiz-dirty" role="alert" hidden>Salve as alterações antes de ir para este passo.</p>
+  <div class="wiz-foot">
+    <button type="button" id="wiz-prev" hidden>Voltar</button>
+    <button id="wiz-save" class="{{if .IsNew}}primary{{end}}">{{if .IsNew}}Salvar e continuar{{else}}Salvar alterações{{end}}</button>
+    <button type="button" id="wiz-next" class="{{if .IsNew}}primary{{end}}" hidden>Continuar</button>
+  </div>
+</form>
+
+{{if not .IsNew}}
+  {{if eq .Dest.Kind "gdrive"}}
+  <section class="wiz-panel {{if eq $start "google"}}is-active{{end}}" id="passo-google" data-step="google">
+    <h2 tabindex="-1">{{if .Dest.Connected}}Google conectado{{else}}Conecte com o Google{{end}}</h2>
+    {{if .Dest.Connected}}
+    <p>O painel já tem autorização. Reconecte se ela venceu ou se quiser usar outra conta.</p>
+    {{else}}
+    <ol class="tasks">
+      <li>Entre com a conta Google onde os backups serão guardados.</li>
+      <li>Se aparecer <strong>O Google não verificou este app</strong>, clique em <strong>Avançado</strong> e siga em frente: o app é seu.</li>
+      <li>Marque a permissão do Drive e confirme. Depois disso, você volta para esta página automaticamente.</li>
+    </ol>
+    {{end}}
+    <p class="hint">O painel só enxerga os arquivos que ele mesmo criar, não o resto do seu Drive.</p>
+    <div class="wiz-foot"><a class="btn {{if not .Dest.Connected}}primary{{end}}" href="/connections/{{.Dest.ID}}/google">{{if .Dest.Connected}}Reconectar com Google{{else}}Conectar com Google{{end}}</a></div>
+  </section>
+  {{end}}
+
+  <section class="wiz-panel {{if eq $start "testar"}}is-active{{end}}" id="passo-testar" data-step="testar">
+    {{if not .Dest.Connected}}
+    <h2 tabindex="-1">Testar conexão</h2>
+    <p>Conecte com o Google primeiro. O teste fica disponível logo depois.</p>
+    {{else}}
+    <h2 tabindex="-1">Pronta para receber backups</h2>
+    <p>Os backups vão para <span class="mono">{{.Dest.Location}}</span>.{{if not .Dest.Initialized}} O teste é opcional: ele confere agora se o acesso funciona.{{end}}</p>
+    <div class="wiz-foot">
+      <form method="post" action="/connections/{{.Dest.ID}}/test" data-busy="Testando…">
+        <button>Testar conexão</button>
+      </form>
+      <a class="btn primary" href="/jobs/new">Cadastrar novo backup</a>
+    </div>
+    {{end}}
+  </section>
+{{end}}
+</div>
+</div>
+
+{{if not .IsNew}}
+<p class="danger-zone"><a class="btn danger" href="/connections/{{.Dest.ID}}/delete" data-modal>Excluir conexão</a></p>
+<dialog class="modal modal-small" id="modal" aria-labelledby="cd-title">
+  <button type="button" class="icon-btn modal-close" data-close aria-label="Fechar">{{template "i-close"}}</button>
+  <div id="modal-body"></div>
+</dialog>
+{{end}}
+{{end}}
+{{end}}

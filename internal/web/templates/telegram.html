@@ -1,0 +1,101 @@
+{{define "content"}}
+{{with .Data}}{{$d := .}}
+<div class="head">
+  <h1>Webhook do Telegram</h1>
+  <div class="head-end">
+    {{if .T.Bot}}<form method="post" action="/profile/telegram/delete" class="inline" data-confirm="Desconectar o Telegram?" data-confirm-text="O painel esquece o bot, a conversa e as mensagens, e os avisos param de chegar." data-confirm-yes="Desconectar"><button class="danger">Desconectar</button></form>{{end}}
+    <a class="btn" href="/profile">Voltar ao perfil</a>
+  </div>
+</div>
+<div class="wizard tg">
+<nav aria-label="Passos">
+  <ol class="rail">
+    {{range .Steps}}<li class="{{if eq .Key $d.Step}}is-current{{else if .Done}}is-done{{end}}">
+      <a {{if .Open}}href="/profile/telegram?passo={{.Key}}"{{else}}aria-disabled="true"{{end}} {{if eq .Key $d.Step}}aria-current="step"{{end}}>
+        <span class="rail-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="rail-label">{{.Label}}</span></a>
+    </li>{{end}}
+  </ol>
+</nav>
+<div class="card stage">
+  {{if eq .Step "bot"}}
+  <section class="wiz-panel is-active">
+    <h2>Crie um bot no Telegram</h2>
+    <p>É ele que vai mandar os avisos. É grátis e leva um minuto.</p>
+    <ol class="tasks">
+      <li>Abra o <strong>@BotFather</strong>, a conta oficial do Telegram para criar bots, e toque em <strong>Iniciar</strong>.</li>
+      <li>Envie <code>/newbot</code>.</li>
+      <li>Escolha um nome, como <strong>Avisos de Backup</strong>.</li>
+      <li>Escolha um nome de usuário que termine em <code>bot</code>, como <code>minha_empresa_backup_bot</code>.</li>
+      <li>Copie o <strong>token</strong> da resposta. Ele se parece com <code>123456789:AAH…</code>.</li>
+    </ol>
+    {{template "tg-link" (list "https://t.me/BotFather" "Abrir o BotFather")}}
+    <form method="post" action="/profile/telegram/bot" class="form tg-field">
+      <label>Token do bot <input name="token" type="password" autocomplete="off" spellcheck="false" required {{if .T.Bot}}placeholder="•••••••• salvo, de @{{.T.Bot}}"{{end}}></label>
+      <p class="hint">Quem tem o token controla o bot. O painel o guarda criptografado.</p>
+      <div class="wiz-foot">{{if .T.Bot}}<a class="btn" href="/profile/telegram?passo=conversa">Manter o atual</a>{{end}}<button class="primary">Salvar e continuar</button></div>
+    </form>
+  </section>
+
+  {{else if eq .Step "conversa"}}
+  <section class="wiz-panel is-active">
+    <h2>Escolha onde receber</h2>
+    <p>{{if .T.ChatID}}Hoje os avisos vão para <strong>{{.T.ChatName}}</strong>.{{else}}O Telegram só deixa o bot escrever depois que você falar com ele.{{end}}</p>
+    <ol class="tasks">
+      <li><strong>Para receber só você:</strong> abra o bot e toque em <strong>Iniciar</strong>.</li>
+      <li><strong>Para uma equipe:</strong> adicione o bot ao grupo.</li>
+      <li>Volte aqui e clique em <strong>Buscar conversa</strong>.</li>
+    </ol>
+    <div class="actions">
+      {{template "tg-link" (list (printf "https://t.me/%s?start=backup" .T.Bot) "Abrir o bot")}}
+      {{template "tg-link" (list (printf "https://t.me/%s?startgroup=backup" .T.Bot) "Adicionar a um grupo")}}
+    </div>
+    {{if .Chats}}
+    <form method="post" action="/profile/telegram/chat" class="form tg-chats">
+      <button class="sr-only" tabindex="-1" aria-hidden="true">Conectar</button>
+      <fieldset><legend>Conversas encontradas</legend>
+      {{range $i, $c := .Chats}}<label><input type="radio" name="chat" value="{{$c.ID}}" required {{if eq $i 0}}checked{{end}}><span><strong>{{$c.Name}}</strong><small>{{$c.Kind}}, ID {{$c.ID}}</small></span></label>{{end}}
+      </fieldset>
+      <p class="hint">Qualquer pessoa que fale com o bot aparece aqui. Escolha só uma conversa que você reconhece.</p>
+      <div class="wiz-foot"><button formaction="/profile/telegram/find" formnovalidate>Buscar de novo</button><button class="primary">Conectar</button></div>
+    </form>
+    {{else}}
+    {{if .Searched}}<div class="note" role="status"><strong>Nenhuma conversa encontrada.</strong><p>Toque em Iniciar no bot, ou mande uma mensagem para ele, e busque de novo.</p></div>{{end}}
+    <form method="post" action="/profile/telegram/find"><div class="wiz-foot"><button class="primary">Buscar conversa</button>{{if .T.ChatID}}<a class="btn" href="/profile/telegram?passo=mensagens">Manter a atual</a>{{end}}</div></form>
+    {{end}}
+    <details class="tg-manual"><summary>Já sei o ID da conversa</summary>
+      <form method="post" action="/profile/telegram/chat" class="form"><label>ID da conversa <input name="chat" autocomplete="off" required placeholder="Ex.: 123456789 ou -1001234567890"></label><button>Conectar</button></form>
+    </details>
+  </section>
+
+  {{else}}
+  <form method="post" action="/profile/telegram/messages" class="form wiz-panel is-active" id="tg-messages">
+    <button class="sr-only" name="save" value="1" tabindex="-1" aria-hidden="true">Salvar</button>
+    <h2>O que o bot vai dizer</h2>
+    <p>Chega em <strong>{{.T.ChatName}}</strong>, pelo bot @{{.T.Bot}}.</p>
+    <fieldset class="tg-vars"><legend>Variáveis</legend>
+      <p class="hint">Clique para inserir na mensagem. Cada uma vira a informação do backup.</p>
+      <div>{{range .Vars}}<button type="button" class="chip" data-var="{{.Name}}" title="{{.Desc}}" aria-label="Inserir {{.Desc}}">{{printf "{{%s}}" .Name}}</button>{{end}}</div>
+    </fieldset>
+    {{range .Messages}}
+    <section class="tg-msg">
+      <header><h3>{{.Title}}</h3><label class="toggle"><span>Avisar</span><input type="checkbox" role="switch" name="on_{{.Key}}" value="1" {{if .On}}checked{{end}} aria-label="Avisar: {{.Title}}"></label></header>
+      <div class="tg-cols">
+        <div>
+          <textarea name="{{.Key}}" rows="9" maxlength="2000" required spellcheck="false" aria-label="Mensagem: {{.Title}}" data-sample="{{.Sample}}" data-default="{{.Default}}" {{if .Problem}}aria-invalid="true" aria-describedby="tg-err-{{.Key}}"{{end}}>
+{{.Text}}</textarea>
+          {{if .Problem}}<span class="field-err" id="tg-err-{{.Key}}">{{.Problem}}</span>{{end}}
+          <div class="actions"><button name="test" value="{{.Key}}" formnovalidate>Enviar teste</button><button type="button" data-restore hidden>Restaurar padrão</button></div>
+        </div>
+        <div class="tg-chat" aria-label="Prévia"><p class="tg-bubble" data-preview>{{.Preview}}</p></div>
+      </div>
+    </section>
+    {{end}}
+    <div class="wiz-foot"><a class="btn" href="/profile">Cancelar</a><button class="primary" name="save" value="1">Salvar</button></div>
+  </form>
+  {{end}}
+</div>
+</div>
+{{end}}
+{{end}}
+
+{{define "tg-link"}}<a class="btn btn-run" href="{{index . 0}}" target="_blank" rel="noopener">{{index . 1}} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5H19.5V10.5M19 5l-8.5 8.5M10 5.5H6.5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V14"/></svg><span class="sr-only"> (abre em outra aba)</span></a>{{end}}
